@@ -198,8 +198,11 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
       if (sides) { cutImg = await sharp(cut).resize({ height: Math.round(CH * .97), width: Math.round(CW * .6), fit: 'inside' }).toBuffer(); top = CH - (await sharp(cutImg).metadata()).height; }
       else {
         // Phone: the couple fills the frame from the top third, cropped below the knees like an album page.
-        const big = await sharp(cut).resize({ width: Math.round(CW * 1.12) }).toBuffer(), bm = await sharp(big).metadata();
-        top = Math.round(CH * .14);
+        const ownCut = !sfx && await fs.access(new URL('./cover-couple.png', import.meta.url).pathname).then(() => 1, () => 0);
+        const big = await sharp(cut).resize({ width: Math.round(CW * (ownCut ? .86 : 1.12)) }).toBuffer(), bm = await sharp(big).metadata();
+        top = Math.round(CH * (ownCut ? .07 : .14));
+        if (ownCut) { cutImg = await sharp(big).extract({ left: 0, top: 0, width: bm.width, height: Math.min(bm.height, CH - top) }).toBuffer(); }
+        else
         cutImg = await sharp(big).extract({ left: Math.round((bm.width - CW) / 2), top: 0, width: CW, height: Math.min(bm.height, CH - top) }).toBuffer();
       }
       const cm = await sharp(cutImg).metadata();
