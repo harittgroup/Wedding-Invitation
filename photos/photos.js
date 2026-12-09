@@ -3,6 +3,9 @@
   const body = document.body;
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   const EDGE = 'https://media.haritt.com';
+  const VID = 'https://video.haritt.com';
+  let vidSet = new Set();
+  fetch(`${VID}/v/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (j?.ids) vidSet = new Set(j.ids); }).catch(() => {});
   const BEST = 16;
   const bucket = px => [1280, 1920, 2560].find(b => b >= px) || 2560;
   const img = (id, w, h) => `${EDGE}/img/${id}/w${w}${h ? '-h' + h : ''}`;
@@ -258,7 +261,9 @@
   let list = [], idx = 0, playing = false, playT = null, chromeT = null;
   function slideHTML(it) {
     if (it.ph) return `<span class="ph" style="${phStyle(it.ph)};--r:${it.r}"></span>`;
-    if (it.k === 'v') return `<iframe src="https://drive.google.com/file/d/${it.id}/preview" style="--r:${it.r}" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`;
+    if (it.k === 'v') return vidSet.has(it.id)
+      ? `<video src="${VID}/v/${it.id}.mp4" poster="${img(it.id, 1280)}" style="--r:${it.r}" controls playsinline autoplay preload="metadata"></video>`
+      : `<iframe src="https://drive.google.com/file/d/${it.id}/preview" style="--r:${it.r}" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`;
     return `<img src="${big(it.id)}" alt="Photo from ${esc(it.occ.name)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 1920)}'}">`;
   }
   const syncFavBtn = () => { const it = list[idx], b = $('#v-fav'); b.hidden = it.k === 'v'; b.setAttribute('aria-pressed', favs.has(it.id)); b.querySelector('span').textContent = favs.has(it.id) ? 'Saved' : 'Favourite'; };

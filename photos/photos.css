@@ -207,7 +207,7 @@ main{padding-bottom:20px}
 .v-slide{position:absolute;inset:0 76px;display:grid;place-items:center;transition:opacity .7s ease}
 .v-slide.out{opacity:0}
 .v-slide img{position:absolute;inset:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:2px;box-shadow:0 30px 60px -20px #000}
-.v-slide iframe{width:min(100%,calc((100vh - 170px) * var(--r)));aspect-ratio:var(--r);max-height:100%;border:0;border-radius:4px;background:#000}
+.v-slide iframe,.v-slide video{width:min(100%,calc((100vh - 170px) * var(--r)));aspect-ratio:var(--r);max-height:100%;border:0;border-radius:4px;background:#000}
 .v-slide .ph{width:min(100%,calc((100vh - 170px) * var(--r)));aspect-ratio:var(--r);border-radius:2px}
 .v-spin{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:2px solid #e2c47c33;border-top-color:var(--gold-l);animation:spin 1s linear infinite;z-index:-1}
 .v-nav{position:absolute;top:50%;transform:translateY(-50%);width:54px;height:54px;background:#ffffff12;z-index:2}
@@ -260,7 +260,7 @@ main{padding-bottom:20px}
   .sheet{width:100%;border-radius:22px 22px 0 0;padding:38px 24px calc(28px + env(safe-area-inset-bottom));animation-name:up}
   .sheet::before{inset:8px 8px 0;border-bottom:0;border-radius:16px 16px 0 0}
   .v-slide{inset:0}
-  .v-slide iframe,.v-slide .ph{width:min(100%,calc((100vh - 190px) * var(--r)))}
+  .v-slide iframe,.v-slide video,.v-slide .ph{width:min(100%,calc((100vh - 190px) * var(--r)))}
   .v-nav{display:none}
   .v-act{min-width:80px}
 }
