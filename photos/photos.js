@@ -32,7 +32,7 @@
       if (!d.items?.length) throw 0;
       items = d.items.map((it, i) => ({ ...it, i, r: it.w && it.h ? +(it.w / it.h).toFixed(3) : 1.333 }));
       const [gn, bn] = (G.couple || '').split(/\s*&\s*/);
-      arcOn = !!d.arc; clusters = (d.people || []).map(c => new Set(c.items));
+      arcOn = !!d.arc && (!!G.arcLive || /[?&]arc=1/.test(location.search)); clusters = (d.people || []).map(c => new Set(c.items));
       people = d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
       hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
