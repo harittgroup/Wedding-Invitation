@@ -109,21 +109,21 @@ for (const o of G.occasions) {
   if (!list.length) continue;
   const pick = best(list.filter(it => !used.has(it.id)), 3); if (!pick.length) continue;
   pick.forEach(p => used.add(p.id));
-  const card = await save((await faceCrop(pick[0], boxesOf(pick[0]).length ? boxesOf(pick[0]) : allBoxes(pick[0]), 900, 1290, { focusY: .34, fill: .3 })).composite([{ input: vignette(900, 1290, .35) }]), `card-${o.id}.jpg`);
+  const cp = pick[1] || pick[0], card = await save((await faceCrop(cp, boxesOf(cp).length ? boxesOf(cp) : allBoxes(cp), 900, 1290, { focusY: .34, fill: .3 })).composite([{ input: vignette(900, 1290, .35) }]), `card-${o.id}.jpg`);
   // Banner (desktop): text side on the left in deep wine, the moments on the right melting into it.
   const BW = 2400, BH = 900, PX = 860, PW = BW - PX;
-  const parts = pick.length >= 3 ? [[PX, 700, true, true], [PX + 560, 560, true, true], [BW - 700, 700, true, false]] : pick.length === 2 ? [[PX, 900, true, true], [BW - 900, 900, true, false]] : [[PX, PW, true, false]];
+  const parts = [[PX - 260, PW + 260, true, false]]; // one clean photo, no ghosted overlaps
   const layers = [];
   for (const [k, [x, w, fl, fr]] of parts.entries()) {
     const it = pick[k], bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
-    layers.push({ input: await masked(await faceCrop(it, bx, w, BH, { focusY: .38, fill: .5 }), w, BH, fl, fr), left: x, top: 0 });
+    layers.push({ input: await masked(await faceCrop(it, bx, w, BH, { focusY: .36, fill: .42 }), w, BH, fl, fr), left: x, top: 0 });
   }
-  const order = layers.length === 3 ? [layers[0], layers[2], layers[1]] : layers;
+  const order = layers;
   const side = Buffer.from(`<svg width="${BW}" height="${BH}"><defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#1a0a0d"/><stop offset=".34" stop-color="#2a0d14" stop-opacity=".97"/><stop offset=".5" stop-color="#2a0d14" stop-opacity=".35"/><stop offset=".62" stop-color="#2a0d14" stop-opacity="0"/></linearGradient></defs><rect width="${BW}" height="${BH}" fill="url(#s)"/><rect x="0" y="0" width="${BW}" height="${BH}" fill="none"/></svg>`);
   const banner = await save(sharp({ create: { width: BW, height: BH, channels: 3, background: '#2a0d14' } }).composite([...order, { input: side }, { input: vignette(BW, BH, .35) }]), `banner-${o.id}.jpg`);
   // Banner (phone): the best moment on top, fading into wine at the bottom where the title sits.
   const MW = 1080, MH = 1260;
-  const mp = pick[1] || pick[0], top1 = await faceCrop(mp, boxesOf(mp).length ? boxesOf(mp) : allBoxes(mp), MW, MH, { focusY: .32, fill: .34 });
+  const mp = pick[0], top1 = await faceCrop(mp, boxesOf(mp).length ? boxesOf(mp) : allBoxes(mp), MW, MH, { focusY: .32, fill: .34 });
   const fade = Buffer.from(`<svg width="${MW}" height="${MH}"><defs><linearGradient id="f" x1="0" x2="0" y1="0" y2="1"><stop offset=".45" stop-color="#2a0d14" stop-opacity="0"/><stop offset=".78" stop-color="#2a0d14" stop-opacity=".88"/><stop offset="1" stop-color="#1a0a0d"/></linearGradient></defs><rect width="${MW}" height="${MH}" fill="url(#f)"/></svg>`);
   const bannerM = await save(top1.composite([{ input: fade }]), `banner-${o.id}-m.jpg`);
   manifest.occ[o.id] = { card, banner, bannerM, from: pick.map(p => p.n) };
