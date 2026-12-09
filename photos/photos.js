@@ -405,6 +405,7 @@
   let dlSet = [], dlLabel = '', dlLink = '';
   const dstep = s => D.querySelectorAll('[data-dstep]').forEach(el => el.hidden = el.dataset.dstep !== s);
   function openDl(set, label, link, fromMail) {
+    if (!fromMail && set.filter(i => i.k === 'p').length <= 3) return saveFew(set.filter(i => i.k === 'p'));
     dlSet = set.filter(i => i.k === 'p'); dlLabel = label; dlLink = link;
     const n = dlSet.length, mb = Math.round(dlSet.reduce((s, i) => s + (i.b || 4.5e6), 0) / 1e6);
     $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
@@ -573,6 +574,7 @@
 
   // ---------- Select photos to download ----------
   const picked = new Set();
+  let saveFew = () => {};
   let selOn = false, pressT = 0, pressed = false;
   function selSync() {
     $$('.tile.is-sel').forEach(t => { if (!picked.has(+t.dataset.i)) t.classList.remove('is-sel'); });
@@ -601,7 +603,7 @@
       if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []); $$('#maybe-row .mb[aria-pressed="true"]').forEach(b => set.add(+b.dataset.mb)); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace); }
       if (e.target.closest('[data-sel-go]')) return selOn ? selEnd() : selStart();
       if (e.target.closest('#sel-x')) return selEnd();
-      if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
+      if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return set.length <= 3 ? saveFew(set) : openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
       if (selOn) { const st = e.target.closest('.tile'); if (st) { e.preventDefault(); if (pressed) { pressed = false; return; } return selToggle(+st.dataset.i); } }
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
       const t = e.target.closest('.tile'); if (t) return open(items[+t.dataset.i]);
@@ -646,6 +648,18 @@
     $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
+    // 1-3 photos: save them as photos (share sheet on phones, plain files on computers), no zip.
+    saveFew = async set => {
+      const btn = $('#sel-dl'); btn.disabled = true;
+      try {
+        const files = [];
+        for (const it of set) { toast(set.length > 1 ? `Preparing ${files.length + 1} of ${set.length}…` : 'Preparing your photo…'); files.push(await branded(it)); }
+        if (matchMedia('(hover:none)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); selEnd(); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+        for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); await new Promise(r => setTimeout(r, 350)); }
+        toast(files.length > 1 ? `${files.length} photos saved to your Downloads` : 'Saved to your Downloads'); selEnd();
+      } catch { toast('Could not download. Please try again.'); }
+      finally { btn.disabled = !picked.size; }
+    };
     $('#v-dl').onclick = async e => {
       const it = list[idx];
       if (it.ph) { e.preventDefault(); return toast('Downloads start working once the real photos are in'); }
