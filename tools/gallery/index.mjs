@@ -79,9 +79,11 @@ async function main() {
   async function one(f, n) {
     const k = kindOf(f.name), file = path.join(tmp, f.id);
     try {
-      await download(f.id, file);
       if (k === 'p') {
-        const buf = await fs.readFile(file);
+        // Google's image server keeps the camera time (EXIF) and has no Drive download quota.
+        const r = await get(`https://lh3.googleusercontent.com/d/${f.id}=w1600`);
+        if (!(r.headers.get('content-type') || '').startsWith('image/')) throw new Error('no image');
+        const buf = Buffer.from(await r.arrayBuffer());
         const ex = await exifr.parse(buf, { pick: ['DateTimeOriginal', 'CreateDate'], reviveValues: false }).catch(() => null);
         const img = sharp(buf).rotate();
         const meta = await img.metadata();
@@ -104,16 +106,28 @@ async function main() {
         byId[f.id] = fcs;
         const st = await sharp(small).stats();
         got.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: exifTime(ex?.DateTimeOriginal || ex?.CreateDate), w, h,
-          b: buf.length, q: +st.sharpness.toFixed(2), fc: fcs.length, fs: fcs.length ? Math.max(...fcs.map(x => x[3])) : 0 });
+          q: +st.sharpness.toFixed(2), fc: fcs.length, fs: fcs.length ? Math.max(...fcs.map(x => x[3])) : 0 });
       } else {
-        const { stdout } = await run('ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', file]);
+        let src = null, stdout = '';
+        for (const u of [`https://lh3.googleusercontent.com/d/${f.id}=s0-d`, `https://drive.usercontent.google.com/download?id=${f.id}&export=download&confirm=t`]) {
+          try { ({ stdout } = await run('ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', u], { timeout: 60e3 })); src = u; break; } catch {}
+        }
+        if (!src) {   // still list it: thumbnail from the image server, time left for manual sorting
+          const r = await fetch(`https://lh3.googleusercontent.com/d/${f.id}=w640`).catch(() => null);
+          const tb = r?.ok ? Buffer.from(await r.arrayBuffer()) : null;
+          if (tb) thumbs[f.id] = await sharp(tb).resize(260, 260, { fit: 'cover' }).jpeg({ quality: 70 }).toBuffer().catch(() => null);
+          const m = tb ? await sharp(tb).metadata().catch(() => ({})) : {};
+          got.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: null, w: m.width || 9, h: m.height || 16, d: 0, x: 1 });
+          console.log(`${n + 1}/${files.length} ${f.name} listed without details`);
+          return;
+        }
         const p = JSON.parse(stdout), v = p.streams.find(s => s.codec_type === 'video') || {};
         const tags = p.format.tags || {};
         const apple = tags['com.apple.quicktime.creationdate'];
         const rot = Math.abs(+(v.tags?.rotate || v.side_data_list?.find(s => s.rotation !== undefined)?.rotation || 0));
         const w = rot % 180 ? v.height : v.width, h = rot % 180 ? v.width : v.height;
         const shot = path.join(tmp, f.id + '.jpg');
-        await run('ffmpeg', ['-v', 'quiet', '-ss', '1', '-i', file, '-frames:v', '1', '-vf', 'scale=260:260:force_original_aspect_ratio=increase,crop=260:260', shot]).catch(() => {});
+        await run('ffmpeg', ['-v', 'quiet', '-ss', '1', '-i', src, '-frames:v', '1', '-vf', 'scale=260:260:force_original_aspect_ratio=increase,crop=260:260', shot], { timeout: 90e3 }).catch(() => {});
         thumbs[f.id] = await fs.readFile(shot).catch(() => null);
         await fs.rm(shot, { force: true });
         got.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: apple ? apple.slice(0, 19) : tags.creation_time ? toIST(tags.creation_time) : null, w, h, d: Math.round(+p.format.duration || 0) });
@@ -126,7 +140,7 @@ async function main() {
   const todo = [];
   for (const [n, f] of files.entries()) {
     const old = cache.get(f.id);
-    if (old && (old.k === 'v' || prevFaces.byId[f.id])) { got.push(old); if (prevFaces.byId[f.id]) byId[f.id] = prevFaces.byId[f.id]; }
+    if (old && !old.x && (old.k === 'v' || prevFaces.byId[f.id])) { got.push(old); if (prevFaces.byId[f.id]) byId[f.id] = prevFaces.byId[f.id]; }
     else todo.push([f, n]);
   }
   console.log(`${files.length - todo.length} already done, ${todo.length} new`);
