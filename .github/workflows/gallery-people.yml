@@ -1,6 +1,11 @@
 name: Gallery people sheet
 on:
   workflow_dispatch:
+    inputs:
+      from:
+        required: false
+      to:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -14,5 +19,5 @@ jobs:
       - working-directory: tools/gallery
         run: |
           npm install --no-audit --no-fund sharp@0.33.5 >/dev/null
-          node people.mjs
+          FROM=${{ inputs.from || 0 }} TO=${{ inputs.to || 24 }} node people.mjs
           echo "SHEET-BEGIN"; base64 -w0 shots/people.jpg; echo; echo "SHEET-END"
