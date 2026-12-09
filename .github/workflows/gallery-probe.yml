@@ -6,8 +6,16 @@ jobs:
     steps:
       - name: Probe
         run: |
-          for id in 1ZpUW35q2gc6ZOVuni5vYRTKVR6836-qw 1kpuYWZKnnyTVE6SP50cGyBsBvIVnQQlh; do
-            for u in "https://lh3.googleusercontent.com/d/$id=m18" "https://lh3.googleusercontent.com/d/$id=m22" "https://lh3.googleusercontent.com/d/$id=m37" "https://lh3.googleusercontent.com/d/$id=dv" "https://lh3.googleusercontent.com/d/$id=s0-d" "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" "https://drive.google.com/file/d/$id/preview"; do
-              r=$(curl -s -L -r 0-99999 -o /tmp/b -w "%{http_code} %{content_type} %{size_download}" "$u"); echo "::notice::$id ${u:8:55} -> $r $(head -c 12 /tmp/b | xxd -p | head -c 24)"
-            done
-          done
+          npm i playwright@1.49.1 >/dev/null 2>&1 && npx playwright install chromium >/dev/null 2>&1
+          cat > p.mjs <<'JS'
+          import { chromium } from 'playwright';
+          const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 800, height: 500 } });
+          const reqs = []; p.on('response', r => { const u = r.url(); if (/videoplayback|get_video_info|\.mp4|googlevideo/.test(u)) reqs.push(r.status() + ' ' + u.slice(0, 90)); });
+          await p.goto('https://drive.google.com/file/d/1ZpUW35q2gc6ZOVuni5vYRTKVR6836-qw/preview', { waitUntil: 'networkidle' }).catch(() => {});
+          await p.waitForTimeout(3000); await p.mouse.click(400, 250); await p.waitForTimeout(6000);
+          console.log('TEXT ' + (await p.innerText('body').catch(() => '')).slice(0, 300).replace(/\n/g, ' | '));
+          console.log('REQS ' + reqs.slice(0, 5).join(' || '));
+          console.log('SHEET-BEGIN'); console.log((await p.screenshot({ type: 'jpeg', quality: 60 })).toString('base64')); console.log('SHEET-END');
+          await b.close();
+          JS
+          node p.mjs
