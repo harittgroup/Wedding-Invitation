@@ -688,3 +688,11 @@ main{padding-bottom:20px}
 .sel-on .fav-pill{display:none}
 @media (max-width:560px){.selbar #sel-n{min-width:0;font-size:13.5px}.occasion .seg .sel-go{font-size:11px;letter-spacing:.1em;padding:4px 0 13px;justify-content:center}}
 @media (max-width:700px){.occasion .seg:has(.sel-go){display:flex}.occasion .seg:has(.sel-go) button{flex:1}.occasion .seg .sel-go{flex:none!important;padding:4px 2px 13px 10px;gap:0;font-size:0;letter-spacing:0}.occasion .seg .sel-go svg{width:19px;height:19px}}
+
+/* Opened from the download email: only the download card, on the album's wine backdrop */
+html.get-only body{background:radial-gradient(circle at 50% 30%,#6e2030,#2a0b13 60%,#14060a) fixed}
+html.get-only body > *:not(#dl):not(svg):not(script){display:none!important}
+html.get-only #dl .scrim{background:transparent}
+html.get-only #dl [data-dl-close]{display:none}
+html.get-only body::before{content:"Pulkit & Varsha";position:fixed;left:0;right:0;top:22vh;text-align:center;font:500 clamp(40px,9vw,64px)/1 "Cormorant Garamond",Cormorant,Georgia,serif;color:#fbefd8;letter-spacing:-.01em}
+html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;right:0;top:calc(22vh - 34px);text-align:center;font:600 11px/1 Mont,sans-serif;letter-spacing:.32em;color:#e7c983}

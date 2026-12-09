@@ -410,8 +410,9 @@
     const n = dlSet.length, mb = Math.round(dlSet.reduce((s, i) => s + (i.b || 4.5e6), 0) / 1e6);
     $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
     $('#dl-sub').textContent = `${label[0].toUpperCase() + label.slice(1)} · about ${mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'}. Videos download one by one from the viewer.`;
-    $('#dl-mail').hidden = !!fromMail; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'Open the link later on Wi-Fi. The download starts by itself.';
+    $('#dl-mail').hidden = !!fromMail; $('#dl-now').closest('.sheet-actions').hidden = !fromMail; $('#dl-mail .or').hidden = true; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'We will email you a link. Tap it and the zip downloads by itself.';
     dstep('ask'); D.hidden = false; lock();
+    if (fromMail) setTimeout(zipNow, 400); // opened from the email: start the zip straight away
   }
   const closeDl = () => { if (D.hidden) return; D.hidden = true; unlock(); };
   const linkFor = (kind, val) => `${location.origin}${location.pathname}#zip=${kind}:${val}`;
