@@ -4,6 +4,7 @@ window.GALLERY = {
   date: "2 December 2026",
   place: "Bharatpur",
   cover: "1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp",   // Drive file id of the cover photo
+  art: { occ: { lagan: ["IMG_0552.JPG", "WhatsApp Image 2026-12-09 at 3.13.38 PM.jpeg"], anniversary: ["SZEG8307.JPG", "WFTB6963.JPG"] } }, // hand-picked banner, card
   faces: { groom: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 1], bride: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 0] },   // reference photo + face number for the couple
   skip: [],             // time windows kept out of the album, e.g. [["2026-12-01T05:00", "2026-12-02T05:00"]]
   occasions: [          // from/to are IST wall-clock times; photos are placed by when they were taken
