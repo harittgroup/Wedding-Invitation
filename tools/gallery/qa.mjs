@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
 const b = await chromium.launch(), out = [];
 const ID = process.env.URL || 'haldi';
 for (const [name, opts] of [['d', { viewport: { width: 1440, height: 1500 } }], ['m', { ...devices['iPhone 13'], viewport: { width: 390, height: 1700 } }]]) {
-  const ctx = await b.newContext(opts), p = await ctx.newPage();
+  const ctx = await b.newContext(opts), p = await ctx.newPage(); const bad = {}; p.on('requestfailed', r => { const h = new URL(r.url()).host; bad[h] = (bad[h] || 0) + 1; }); p.on('response', r => { if (r.status() >= 400) { const h = new URL(r.url()).host + ':' + r.status(); bad[h] = (bad[h] || 0) + 1; } }); p.on('pageerror', e => console.log('PAGEERR ' + e.message));
   await p.goto('http://localhost:8765/photos/preview.html', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000);
   for (const tab of ['photos', 'videos']) {
     await p.evaluate(([i, t]) => { const s = document.getElementById(i); s.querySelector(`.seg [data-tab="${t}"]`)?.click(); s.scrollIntoView(); }, [ID, tab]);
@@ -15,7 +15,7 @@ for (const [name, opts] of [['d', { viewport: { width: 1440, height: 1500 } }], 
     const y = await p.evaluate(i => document.getElementById(i).getBoundingClientRect().top + scrollY, ID), W = opts.viewport?.width || 390;
     out.push(await p.screenshot({ type: 'jpeg', quality: 82,  }));
   }
-  await ctx.close();
+  console.log('BAD ' + name + ' ' + JSON.stringify(bad)); await ctx.close();
 }
 await b.close(); srv.close();
 const rs = await Promise.all(out.map(x => sharp(x).resize({ height: 1200 }).toBuffer({ resolveWithObject: true })));
