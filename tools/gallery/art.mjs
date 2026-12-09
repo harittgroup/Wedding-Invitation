@@ -158,7 +158,25 @@ if (process.env.CAND) {
   const tiles = [], names = [];
   for (const oid of process.env.CAND.split(',')) {
     const list = shown.filter(it => it.occ === oid);
-    const top = best(list, 400).slice(0, 30);
+    let top = best(list, 400).slice(0, 30);
+    if (process.env.SHARPEST) {
+      // Groom photos ranked by measured sharpness of his face (full-size image).
+      const gl = list.filter(it => it.gf && it.k === 'p'), r = [];
+      for (const it of gl) {
+        try {
+          const buf = Buffer.from(await (await fetch(`https://lh3.googleusercontent.com/d/${it.id}=w2048`)).arrayBuffer());
+          const im = sharp(buf).rotate(), m = await im.metadata(), W = m.orientation >= 5 ? m.height : m.width, H = m.orientation >= 5 ? m.width : m.height;
+          const [x, y, w, h] = it.gf, ex = { left: Math.max(0, Math.round(x * W)), top: Math.max(0, Math.round(y * H)), width: Math.max(16, Math.round(w * W)), height: Math.max(16, Math.round(h * H)) };
+          ex.width = Math.min(ex.width, W - ex.left); ex.height = Math.min(ex.height, H - ex.top);
+          const face = await sharp(buf).rotate().extract(ex).resize(160, 160).greyscale().toBuffer();
+          const st = await sharp(face).convolve({ width: 3, height: 3, kernel: [0, 1, 0, 1, -4, 1, 0, 1, 0] }).raw().toBuffer();
+          let s1 = 0, s2 = 0; for (const v of st) { s1 += v; s2 += v * v; } const vr = s2 / st.length - (s1 / st.length) ** 2;
+          r.push([vr * Math.min(1, w * W / 220), it]);
+        } catch (e) {}
+      }
+      r.sort((a, b) => b[0] - a[0]); console.log('SHARP ' + r.slice(0, 30).map(x => x[1].n + ':' + x[0].toFixed(0)).join(' '));
+      top = r.slice(0, 24).map(x => x[1]);
+    }
     for (const it of top) { names.push(`${oid}:${tiles.length}:${it.n}`); const k = tiles.length; tiles.push({ input: await sharp(Buffer.from(await (await fetch(`https://lh3.googleusercontent.com/d/${it.id}=w400`)).arrayBuffer())).rotate().resize(300, 220, { fit: 'cover' }).composite([{ input: Buffer.from(`<svg width="300" height="220"><rect width="44" height="30" fill="#000"/><text x="6" y="22" font-size="20" fill="#fff" font-family="sans-serif">${k}</text></svg>`) }]).jpeg().toBuffer(), left: (k % 8) * 304, top: Math.floor(k / 8) * 224 }); }
   }
   await sharp({ create: { width: 8 * 304, height: Math.ceil(tiles.length / 8) * 224, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 78 }).toFile(path.join(TMP, 'sheet.jpg'));
