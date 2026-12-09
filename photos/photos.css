@@ -49,6 +49,9 @@ body:not(.loading) .loader{opacity:0;visibility:hidden}
 .cover{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden;color:#fff7e6;background:var(--night)}
 .cover-media{position:absolute;inset:-2%;background-size:cover;background-position:center 30%;animation:drift 22s ease-out both}
 .cover-media.ph{inset:-2%}
+.cover-media.film{animation:none;inset:0}
+.cover-media .frame{position:absolute;inset:-3%;background-size:cover;background-position:center 28%;opacity:0;transform:scale(1.06);transition:opacity 2.2s ease,transform 9s ease-out}
+.cover-media .frame.on{opacity:1;transform:scale(1)}
 .cover-shade{position:absolute;inset:0;background:linear-gradient(180deg,#1a0a0d66 0%,transparent 28%,transparent 45%,#1a0a0dcc 82%,#1a0a0d 100%)}
 .cover::after{content:"";position:absolute;inset:14px;border:1px solid #e2c47c55;pointer-events:none}
 .cover-text{position:absolute;left:0;right:0;bottom:clamp(64px,11vh,120px);text-align:center;padding:0 24px;animation:rise 1.4s .5s var(--ease) both}

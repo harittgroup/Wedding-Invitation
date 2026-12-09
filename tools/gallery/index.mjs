@@ -242,12 +242,45 @@ async function main() {
   const people = groups.map(g => ({ rep: [g.m[0].i, ...g.m[0].box], items: [...new Set(g.m.map(m => m.i))].sort((a, b) => a - b) }))
     .filter(p => p.items.length >= 3).sort((a, b) => b.items.length - a.items.length).slice(0, 60);
 
+  // The couple: every face close to the reference faces in data.js (two passes: reference, then the group average).
+  let couple = null, hero = [];
+  const REF = G.GALLERY.faces;
+  if (REF?.groom && REF?.bride && byId[REF.groom[0]]?.[REF.groom[1]] && byId[REF.bride[0]]?.[REF.bride[1]]) {
+    const all2 = [];
+    for (const [id, fs_] of Object.entries(byId)) if (pos.has(id)) fs_.forEach(fc => all2.push({ i: pos.get(id), box: fc.slice(0, 4), d: dec(fc[4]) }));
+    const find = ([rid, fi]) => {
+      const q = dec(byId[rid][fi][4]);
+      const first = all2.filter(f => dist(f.d, q) < 0.42);
+      const c = new Float32Array(128); first.forEach(f => f.d.forEach((v, j) => c[j] += v / first.length));
+      const m = new Map();
+      for (const f of all2) if (dist(f.d, q) < 0.45 || dist(f.d, c) < 0.4) { const o = m.get(f.i); if (!o || f.box[3] > o[3]) m.set(f.i, f.box); }
+      return m;
+    };
+    const g = find(REF.groom), b = find(REF.bride);
+    const both = [...g.keys()].filter(i => b.has(i)).sort((x, y) => x - y);
+    const rep = (m, ref) => { const i = pos.get(ref[0]); return [i, ...byId[ref[0]][ref[1]].slice(0, 4)]; };
+    const ri = pos.get(REF.groom[0]), gb = byId[REF.groom[0]][REF.groom[1]], bb = byId[REF.bride[0]][REF.bride[1]];
+    const x0 = Math.min(gb[0], bb[0]), y0 = Math.min(gb[1], bb[1]), x1 = Math.max(gb[0] + gb[2], bb[0] + bb[2]), y1 = Math.max(gb[1] + gb[3], bb[1] + bb[3]);
+    couple = {
+      groom: { rep: rep(g, REF.groom), items: [...g.keys()].sort((x, y) => x - y) },
+      bride: { rep: rep(b, REF.bride), items: [...b.keys()].sort((x, y) => x - y) },
+      both: { rep: [ri, +x0.toFixed(4), +y0.toFixed(4), +(x1 - x0).toFixed(4), +(y1 - y0).toFixed(4)], items: both }
+    };
+    // Cover film: sharp couple portraits (few other faces, both faces clear), never two from the same minute.
+    const sec = t => t ? Date.parse(t + 'Z') / 1000 : 0;
+    const cand = both.map(i => items[i]).filter(it => it.k === 'p' && it.fc <= 3 && Math.min(g.get(it.i ?? pos.get(it.id))?.[3] || 0, b.get(pos.get(it.id))?.[3] || 0) >= 0.05)
+      .map(it => [it.q * (1 + Math.min(g.get(pos.get(it.id))[3], b.get(pos.get(it.id))[3]) * 6) * (it.fc === 2 ? 1.3 : 1), it]).sort((x, y) => y[0] - x[0]);
+    for (const [, it] of cand) { if (hero.length >= 7) break; if (hero.some(h => Math.abs(sec(h.t) - sec(it.t)) < 90)) continue; hero.push(it); }
+    hero = hero.map(it => it.id);
+    console.log(`Couple: groom ${g.size}, bride ${b.size}, together ${both.length}, cover film ${hero.length}`);
+  }
+
   // Cover: a sharp landscape photo with a few clear faces, from the last day.
   const lastDay = items.filter(i => i.t).map(i => i.t.slice(0, 10)).sort().pop();
   const pick = items.filter(i => i.k === 'p' && i.w > i.h && i.fc >= 2 && i.fc <= 6 && (!lastDay || i.t?.startsWith(lastDay)))
     .sort((a, b) => (b.q * (1 + b.fs * 4)) - (a.q * (1 + a.fs * 4)))[0] || items.find(i => i.k === 'p');
   const cover = (await fs.readFile(path.join(ROOT, 'data.js'), 'utf8').catch(() => '')).match(/cover:\s*"([-\w]{20,})"/)?.[1] || pick?.id;
-  await fs.writeFile(path.join(ROOT, 'index.json'), JSON.stringify({ folder: FOLDER, generated: new Date().toISOString(), cover, items, people }));
+  await fs.writeFile(path.join(ROOT, 'index.json'), JSON.stringify({ folder: FOLDER, generated: new Date().toISOString(), cover, hero, couple, items, people }));
   await fs.writeFile(path.join(ROOT, 'faces.json'), JSON.stringify({ byId }));
   await fs.writeFile(path.join(ROOT, 'feat.json'), JSON.stringify(feats));
   console.log(`Wrote ${items.length} items, ${all.length} faces, ${people.length} people`);

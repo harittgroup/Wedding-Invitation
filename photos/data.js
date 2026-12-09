@@ -4,6 +4,7 @@ window.GALLERY = {
   date: "2 December 2026",
   place: "Bharatpur",
   cover: null,          // Drive file id of the cover photo
+  faces: { groom: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 1], bride: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 0] },   // reference photo + face number for the couple
   skip: [],             // time windows kept out of the album, e.g. [["2026-12-01T05:00", "2026-12-02T05:00"]]
   occasions: [          // from/to are IST wall-clock times; photos are placed by when they were taken
     { id: "haldi",   name: "Haldi & Mehndi", line: "Turmeric, henna and a lot of laughter", from: "2026-11-29T05:00", to: "2026-11-30T05:00", cover: null, tone: [43, 78] },

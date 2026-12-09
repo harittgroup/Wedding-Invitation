@@ -15,7 +15,7 @@
   const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}`;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  let items = [], people = [], mock = false, faces = null, coverId = G.cover;
+  let items = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover;
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
 
   // ---------- Data ----------
@@ -26,7 +26,9 @@
       const d = await r.json();
       if (!d.items?.length) throw 0;
       items = d.items.map((it, i) => ({ ...it, i, r: it.w && it.h ? +(it.w / it.h).toFixed(3) : 1.333 }));
-      people = d.people || []; coverId = coverId || d.cover;
+      const [gn, bn] = (G.couple || '').split(/\s*&\s*/);
+      people = d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
+      hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
     if (!mock) {
       const sort = await fetch(`${EDGE}/sort`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
@@ -132,6 +134,7 @@
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
     if (c.ph) { cov.classList.add('ph'); cov.setAttribute('style', phStyle({ ...c.ph, s: 45 })); ready(); }
+    else if (hero.length > 1) film(cov);
     else { const pre = new Image(); pre.onload = pre.onerror = ready; pre.src = big(c.id); cov.style.backgroundImage = `url("${pre.src}"),url("${direct(c.id, 1920)}")`; }
     setTimeout(ready, 2500);
 
@@ -167,11 +170,22 @@
         const left = Math.max(0, Math.min(W - side, cx - side / 2)), top = Math.max(0, Math.min(H - side, cy - side / 2));
         st = `background-image:url("${img(it.id, 1280)}");background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : left / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : top / (H - side) * 100).toFixed(1)}%`;
       }
-      return `<button class="person" type="button" data-person="${k}"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span><b>${plural(p.items.length, 'photo')}</b></button>`;
+      return `<button class="person" type="button" data-person="${k}"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name ? `<b>${esc(p.name)}</b><small>${plural(p.items.length, 'photo')}</small>` : `<b>${plural(p.items.length, 'photo')}</b>`}</button>`;
     }).join(''));
     syncFavPill();
   }
 
+  // Cover film: the couple's portraits melting into each other, like the first page of a wedding album.
+  function film(cov) {
+    const ids = hero.filter(id => items.some(it => it.id === id && !it.hide));
+    cov.classList.add('film');
+    cov.innerHTML = ids.map((id, k) => `<span class="frame${k ? '' : ' on'}" style="background-image:url('${big(id)}'),url('${direct(id, 1920)}')"></span>`).join('');
+    const pre = new Image(); pre.onload = pre.onerror = ready; pre.src = big(ids[0]);
+    ids.slice(1).forEach(id => { const i = new Image(); i.src = big(id); });
+    let k = 0; const frames = cov.querySelectorAll('.frame');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || frames.length < 2) return;
+    setInterval(() => { if (document.hidden) return; frames[k].classList.remove('on'); k = (k + 1) % frames.length; frames[k].classList.add('on'); }, 5200);
+  }
   function ready() { if (body.classList.contains('loading')) { body.classList.remove('loading'); fromHash(); } }
 
   // ---------- Helpers ----------
