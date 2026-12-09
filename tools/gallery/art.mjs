@@ -1,0 +1,220 @@
+// Designed images for the album page: cover, function cards, function banners and face rings.
+// Built from the full-size originals on Google's image server, colour graded and sharpened.
+// Writes photos/art/*.jpg + photos/art/art.json. Nothing private: only photos already shown on the page.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import sharp from 'sharp';
+import * as tf from '@tensorflow/tfjs-node';
+import * as faceapi from '@vladmandic/face-api/dist/face-api.node.js';
+
+const run = promisify(execFile);
+const ROOT = path.resolve('../../photos'), OUT = path.join(ROOT, 'art'), TMP = '/tmp/art';
+await fs.mkdir(OUT, { recursive: true }); await fs.mkdir(TMP, { recursive: true });
+sharp.cache(false);
+
+const idx = JSON.parse(await fs.readFile(path.join(ROOT, 'index.json'), 'utf8'));
+const byId = JSON.parse(await fs.readFile(path.join(ROOT, 'faces.json'), 'utf8')).byId;
+const W_ = {}; new Function('window', await fs.readFile(path.join(ROOT, 'data.js'), 'utf8'))(W_);
+const G = W_.GALLERY, ART = G.art || {};
+const sort = await fetch('https://media.haritt.com/sort').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const items = idx.items.map((it, i) => ({ ...it, i }));
+const byName = n => items.find(it => it.n.toLowerCase() === String(n).toLowerCase());
+const dec = b => Float32Array.from(new Int8Array(Buffer.from(b, 'base64')), v => v / 400);
+const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s); };
+
+// Where each photo lives on the page (same rules as photos.js).
+const inSkip = t => (G.skip || []).some(([a, b]) => t >= a && t < b);
+for (const it of items) {
+  const p = sort[it.id];
+  it.hidden = p === 'hide' || (!p && it.nsfw) || /\.png$|screen[_ -]?shot/i.test(it.n) || (!p && it.t && inSkip(it.t));
+  it.occ = p && p !== 'hide' ? p : (it.t && G.occasions.find(o => it.t >= o.from && it.t < o.to)?.id) || it.g || 'more';
+}
+const shown = items.filter(it => !it.hidden && it.k === 'p');
+
+// Couple faces per photo (largest matching box), from the reference faces in data.js.
+const refD = k => dec(byId[G.faces[k][0]][G.faces[k][1]][4]);
+const RG = refD('groom'), RB = refD('bride');
+const faceOf = (it, ref, th = 0.47) => (byId[it.id] || []).map(f => [dist(dec(f[4]), ref), f]).filter(x => x[0] < th).sort((a, b) => a[0] - b[0])[0]?.[1];
+for (const it of shown) { it.gf = faceOf(it, RG); it.bf = faceOf(it, RB); }
+
+// ---------- image helpers ----------
+const cache = new Map();
+async function orig(it) {
+  if (cache.has(it.id)) return cache.get(it.id);
+  const f = path.join(TMP, it.id + '.jpg');
+  let buf = await fs.readFile(f).catch(() => null);
+  if (!buf) {
+    const r = await fetch(`https://lh3.googleusercontent.com/d/${it.id}=s0`);
+    buf = Buffer.from(await r.arrayBuffer());
+    buf = await sharp(buf).rotate().jpeg({ quality: 96 }).toBuffer();
+    await fs.writeFile(f, buf);
+  }
+  cache.set(it.id, buf); return buf;
+}
+// Premium grade: gentle contrast, warm, clean shadows, crisp detail.
+const grade = s => s.modulate({ saturation: 1.08, brightness: 1.02 }).linear(1.05, -5).recomb([[1.03, 0.02, -0.02], [0.0, 1.0, 0.0], [-0.02, 0.0, 0.98]]).sharpen({ sigma: 0.9, m1: 0.5, m2: 2.2 });
+
+// Crop around faces: the faces sit at focusY of the frame and fill at most `fill` of it. Never cuts a face.
+async function faceCrop(it, boxes, w, h, { focusY = 0.38, fill = 0.42, buf } = {}) {
+  buf = buf || await orig(it);
+  const m = await sharp(buf).metadata(), IW = m.width, IH = m.height;
+  let x0 = .3, y0 = .2, x1 = .7, y1 = .6;
+  if (boxes.length) { x0 = Math.min(...boxes.map(b => b[0])); y0 = Math.min(...boxes.map(b => b[1])); x1 = Math.max(...boxes.map(b => b[0] + b[2])); y1 = Math.max(...boxes.map(b => b[1] + b[3])); }
+  const fw = (x1 - x0) * IW, fh = (y1 - y0) * IH, cx = (x0 + x1) / 2 * IW, cy = (y0 + y1) / 2 * IH;
+  const ar = w / h;
+  let cw = Math.max(fw / fill, fh / fill * ar), ch = cw / ar;
+  if (cw > IW) { cw = IW; ch = cw / ar; } if (ch > IH) { ch = IH; cw = ch * ar; }
+  cw = Math.max(cw, Math.min(IW, w * 0.5)); ch = cw / ar; if (ch > IH) { ch = IH; cw = ch * ar; }
+  const left = Math.round(Math.max(0, Math.min(IW - cw, cx - cw / 2))), top = Math.round(Math.max(0, Math.min(IH - ch, cy - ch * focusY)));
+  return grade(sharp(buf).extract({ left, top, width: Math.round(cw), height: Math.round(ch) }).resize(w, h, { kernel: 'lanczos3' }));
+}
+const boxesOf = it => [it.gf, it.bf].filter(Boolean).map(f => f.slice(0, 4));
+const allBoxes = it => (byId[it.id] || []).filter(f => f[3] > 0.04).map(f => f.slice(0, 4));
+const hmask = (w, h, fadeL, fadeR) => Buffer.from(`<svg width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="${fadeL ? 0 : 1}"/><stop offset="${fadeL ? .28 : 0}" stop-color="#fff"/><stop offset="${fadeR ? .72 : 1}" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="${fadeR ? 0 : 1}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`);
+const vignette = (w, h, a = .55) => Buffer.from(`<svg width="${w}" height="${h}"><defs><radialGradient id="v" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#12060a" stop-opacity="0"/><stop offset="1" stop-color="#12060a" stop-opacity="${a}"/></radialGradient></defs><rect width="${w}" height="${h}" fill="url(#v)"/></svg>`);
+async function masked(img, w, h, fadeL, fadeR) {
+  const rgba = await img.ensureAlpha().png().toBuffer();
+  return sharp(rgba).composite([{ input: hmask(w, h, fadeL, fadeR), blend: 'dest-in' }]).png().toBuffer();
+}
+const save = async (s, name, q = 86) => { await s.jpeg({ quality: q, mozjpeg: true, chromaSubsampling: '4:4:4' }).toFile(path.join(OUT, name)); return name; };
+
+// ---------- pick the best photos per function ----------
+const sec = t => t ? Date.parse(t + 'Z') / 1000 : 0;
+function best(list, n) {
+  const sc = it => (it.q || 1) * (1 + (it.fs || 0) * 4) * (it.gf && it.bf ? 3 : it.gf || it.bf ? 2 : 1) * (it.fc >= 1 && it.fc <= 6 ? 1 : 0.5) * (it.w * it.h >= 6e6 ? 1.2 : 0.8);
+  const out = [];
+  for (const it of [...list].sort((a, b) => sc(b) - sc(a))) { if (out.length >= n) break; if (out.some(o => Math.abs(sec(o.t) - sec(it.t)) < 120 && o.t && it.t)) continue; out.push(it); }
+  return out;
+}
+
+const manifest = { v: Date.now(), occ: {}, faces: [] };
+const used = new Set();
+for (const o of G.occasions) {
+  const list = shown.filter(it => it.occ === o.id);
+  if (!list.length) continue;
+  const pick = best(list.filter(it => !used.has(it.id)), 3); if (!pick.length) continue;
+  pick.forEach(p => used.add(p.id));
+  const card = await save((await faceCrop(pick[0], boxesOf(pick[0]).length ? boxesOf(pick[0]) : allBoxes(pick[0]), 900, 1290, { focusY: .36, fill: .5 })).composite([{ input: vignette(900, 1290, .35) }]), `card-${o.id}.jpg`);
+  // Banner (desktop): text side on the left in deep wine, the moments on the right melting into it.
+  const BW = 2400, BH = 900, PX = 860, PW = BW - PX;
+  const parts = pick.length >= 3 ? [[PX, 700, true, true], [PX + 560, 560, true, true], [BW - 700, 700, true, false]] : pick.length === 2 ? [[PX, 900, true, true], [BW - 900, 900, true, false]] : [[PX, PW, true, false]];
+  const layers = [];
+  for (const [k, [x, w, fl, fr]] of parts.entries()) {
+    const it = pick[k], bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
+    layers.push({ input: await masked(await faceCrop(it, bx, w, BH, { focusY: .38, fill: .5 }), w, BH, fl, fr), left: x, top: 0 });
+  }
+  const order = layers.length === 3 ? [layers[0], layers[2], layers[1]] : layers;
+  const side = Buffer.from(`<svg width="${BW}" height="${BH}"><defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#1a0a0d"/><stop offset=".34" stop-color="#2a0d14" stop-opacity=".97"/><stop offset=".5" stop-color="#2a0d14" stop-opacity=".35"/><stop offset=".62" stop-color="#2a0d14" stop-opacity="0"/></linearGradient></defs><rect width="${BW}" height="${BH}" fill="url(#s)"/><rect x="0" y="0" width="${BW}" height="${BH}" fill="none"/></svg>`);
+  const banner = await save(sharp({ create: { width: BW, height: BH, channels: 3, background: '#2a0d14' } }).composite([...order, { input: side }, { input: vignette(BW, BH, .35) }]), `banner-${o.id}.jpg`);
+  // Banner (phone): the best moment on top, fading into wine at the bottom where the title sits.
+  const MW = 1080, MH = 1260;
+  const top1 = await faceCrop(pick[0], boxesOf(pick[0]).length ? boxesOf(pick[0]) : allBoxes(pick[0]), MW, MH, { focusY: .3, fill: .55 });
+  const fade = Buffer.from(`<svg width="${MW}" height="${MH}"><defs><linearGradient id="f" x1="0" x2="0" y1="0" y2="1"><stop offset=".45" stop-color="#2a0d14" stop-opacity="0"/><stop offset=".78" stop-color="#2a0d14" stop-opacity=".88"/><stop offset="1" stop-color="#1a0a0d"/></linearGradient></defs><rect width="${MW}" height="${MH}" fill="url(#f)"/></svg>`);
+  const bannerM = await save(top1.composite([{ input: fade }]), `banner-${o.id}-m.jpg`);
+  manifest.occ[o.id] = { card, banner, bannerM, from: pick.map(p => p.n) };
+  console.log(`ART ${o.id}: ${pick.map(p => p.n).join(', ')}`);
+}
+
+// ---------- cover: couple cut-out over a soft, blurred celebration ----------
+async function cutout(it, maxH) {
+  const src = path.join(TMP, it.id + '-src.jpg'), dst = path.join(TMP, it.id + '-cut.png');
+  await sharp(await orig(it)).resize({ height: maxH, withoutEnlargement: true }).jpeg({ quality: 95 }).toFile(src);
+  await run('rembg', ['i', '-m', 'isnet-general-use', src, dst], { timeout: 600e3 });
+  return grade(sharp(dst)).png().toBuffer();
+}
+const coupleIt = byName(ART.couple || 'IMG_1339.JPG'), leftIt = byName(ART.left || 'IMG_1303.JPG'), rightIt = byName(ART.right || 'IMG_1381.jpg'), backIt = byName(ART.backdrop || 'IMG_1304.JPG');
+if (coupleIt) {
+  try {
+    const cut = await cutout(coupleIt, 2600);
+    for (const [name, CW, CH, sides] of [['cover-d.jpg', 2560, 1440, true], ['cover-m.jpg', 1290, 2300, false]]) {
+      const back = await sharp(await orig(backIt || coupleIt)).resize(CW, CH, { fit: 'cover' }).blur(28).modulate({ brightness: .55, saturation: .9 }).tint({ r: 120, g: 40, b: 50 }).toBuffer();
+      const layers = [];
+      if (sides && leftIt && rightIt) {
+        const sw = 1100;
+        for (const [it, x, fl, fr] of [[leftIt, 0, false, true], [rightIt, CW - sw, true, false]]) {
+          const bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
+          const img = await faceCrop(it, bx, sw, CH, { focusY: .34, fill: .5 });
+          const m = await masked(img.modulate({ brightness: .78 }), sw, CH, fl, fr);
+          layers.push({ input: await sharp(m).ensureAlpha(.62).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".62"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
+        }
+      }
+      const glow = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="g" cx=".5" cy=".42" r=".42"><stop offset="0" stop-color="#e2c47c" stop-opacity=".38"/><stop offset="1" stop-color="#e2c47c" stop-opacity="0"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#g)"/></svg>`);
+      const ch = Math.round(CH * (sides ? .97 : .78)), cutImg = await sharp(cut).resize({ height: ch }).toBuffer(), cm = await sharp(cutImg).metadata();
+      layers.push({ input: glow }, { input: cutImg, left: Math.round((CW - cm.width) / 2), top: CH - ch + (sides ? 0 : -Math.round(CH * .12)) });
+      layers.push({ input: vignette(CW, CH, .5) });
+      await save(sharp(back).composite(layers), name, 88);
+    }
+    manifest.cover = { d: 'cover-d.jpg', m: 'cover-m.jpg' };
+    console.log('ART cover done');
+  } catch (e) { console.warn('cover failed', e.message); }
+}
+
+// ---------- face rings: each person's best smiling photo ----------
+const modelDir = path.join(path.dirname(new URL(import.meta.resolve('@vladmandic/face-api/package.json')).pathname), 'model');
+for (const n of ['ssdMobilenetv1', 'faceLandmark68Net', 'faceRecognitionNet', 'faceExpressionNet']) await faceapi.nets[n].loadFromDisk(modelDir);
+async function smiles(it) {
+  const r = await fetch(`https://lh3.googleusercontent.com/d/${it.id}=w1600`); const buf = await sharp(Buffer.from(await r.arrayBuffer())).rotate().jpeg().toBuffer();
+  const t = tf.node.decodeImage(buf, 3);
+  try {
+    const found = await faceapi.detectAllFaces(t, new faceapi.SsdMobilenetv1Options({ minConfidence: .5 })).withFaceLandmarks().withFaceExpressions().withFaceDescriptors();
+    const [H, W] = t.shape;
+    return found.map(d => {
+      const b = d.detection.box, lm = d.landmarks, le = lm.getLeftEye(), re = lm.getRightEye(), no = lm.getNose()[3];
+      const ex = (le.reduce((s, p) => s + p.x, 0) / le.length + re.reduce((s, p) => s + p.x, 0) / re.length) / 2, ed = Math.abs(re[0].x - le[3].x) || 1;
+      return { box: [b.x / W, b.y / H, b.width / W, b.height / H], desc: d.descriptor, happy: d.expressions.happy, front: Math.max(0, 1 - Math.abs(no.x - ex) / ed), conf: d.detection.score };
+    });
+  } finally { t.dispose(); }
+}
+async function bestFace(key, name, list, ref) {
+  const cand = list.filter(it => !it.hidden && it.k === 'p').map(it => [faceOf(it, ref, .5), it]).filter(x => x[0]).sort((a, b) => b[0][3] - a[0][3]).slice(0, 16);
+  let top = null;
+  for (const [, it] of cand) {
+    const fs_ = await smiles(it).catch(() => []);
+    for (const f of fs_) { if (dist(f.desc, ref) > .5) continue; const s = f.happy * 1.6 + f.front * .8 + Math.min(f.box[3] * 4, 1) * .5 + f.conf * .3; if (!top || s > top.s) top = { s, it, f }; }
+  }
+  if (!top) return;
+  const img = await faceCrop(top.it, [top.f.box], 480, 480, { focusY: .46, fill: .5 });
+  manifest.faces.push({ key, name, img: await save(img, `face-${key}.jpg`, 88), items: list.map(it => it.i) });
+  console.log(`FACE ${key}: ${top.it.n} happy ${top.f.happy.toFixed(2)}`);
+}
+const [gn, bn] = (G.couple || '').split(/\s*&\s*/);
+const gSet = idx.couple.groom.items.map(i => items[i]), bSet = idx.couple.bride.items.map(i => items[i]);
+await bestFace('groom', gn, gSet, RG);
+await bestFace('bride', bn, bSet, RB);
+// Together: the photo where both smile most.
+{
+  const both = idx.couple.both.items.map(i => items[i]).filter(it => !it.hidden && it.k === 'p' && it.gf && it.bf).sort((a, b) => Math.min(b.gf[3], b.bf[3]) - Math.min(a.gf[3], a.bf[3])).slice(0, 16);
+  let top = null;
+  for (const it of both) {
+    const fs_ = await smiles(it).catch(() => []);
+    const g = fs_.filter(f => dist(f.desc, RG) < .5).sort((a, b) => dist(a.desc, RG) - dist(b.desc, RG))[0], b = fs_.filter(f => dist(f.desc, RB) < .5).sort((a, b) => dist(a.desc, RB) - dist(b.desc, RB))[0];
+    if (!g || !b) continue;
+    const s = Math.min(g.happy, b.happy) * 1.5 + (g.front + b.front) * .4 + (g.happy + b.happy) * .3;
+    if (!top || s > top.s) top = { s, it, boxes: [g.box, b.box] };
+  }
+  if (top) { manifest.faces.push({ key: 'both', name: 'Together', img: await save(await faceCrop(top.it, top.boxes, 480, 480, { focusY: .45, fill: .78 }), 'face-both.jpg', 88), items: idx.couple.both.items }); console.log(`FACE both: ${top.it.n}`); }
+}
+// Family members with the most photos (not the couple).
+const coupleIdx = new Set([...idx.couple.groom.items, ...idx.couple.bride.items]);
+let extra = 0;
+for (const [k, p] of idx.people.entries()) {
+  if (extra >= 2 || p.items.length < 250) break;
+  const overlap = p.items.filter(i => coupleIdx.has(i)).length / p.items.length;
+  if (overlap > .35) continue;
+  const repIt = items[p.rep[0]], rf = (byId[repIt.id] || []).map(f => [Math.abs(f[0] - p.rep[1]) + Math.abs(f[1] - p.rep[2]), f]).sort((a, b) => a[0] - b[0])[0]?.[1];
+  if (!rf) continue;
+  await bestFace(`p${k}`, '', p.items.map(i => items[i]), dec(rf[4]));
+  extra++;
+}
+
+await fs.writeFile(path.join(OUT, 'art.json'), JSON.stringify(manifest));
+
+// Review sheet in the job log (small): all designed images.
+const files = (await fs.readdir(OUT)).filter(f => f.endsWith('.jpg'));
+const tiles = [];
+for (const [k, f] of files.entries()) tiles.push({ input: await sharp(path.join(OUT, f)).resize(360, 240, { fit: 'contain', background: '#fff' }).jpeg().toBuffer(), left: (k % 5) * 364, top: Math.floor(k / 5) * 244 });
+await sharp({ create: { width: 5 * 364, height: Math.ceil(tiles.length / 5) * 244, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 80 }).toFile(path.join(TMP, 'sheet.jpg'));
+console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64')); console.log('SHEET-END');
+console.log('FILES ' + files.join(' '));
