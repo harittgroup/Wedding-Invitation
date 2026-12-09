@@ -178,9 +178,9 @@ async function cutout(it, maxH) {
 async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
   const cut = await cutout(coupleIt, 2600);
     for (const [name, CW, CH, sides] of [[`cover-d${sfx}.jpg`, 2560, 1440, true], [`cover-m${sfx}.jpg`, 1290, 2300, false]]) {
-      const back = await sharp(await orig(backIt || coupleIt)).resize(CW, CH, { fit: 'cover' }).blur(28).modulate({ brightness: .55, saturation: .9 }).tint({ r: 120, g: 40, b: 50 }).toBuffer();
+      const back = await sharp(Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="b" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#6a1f2c"/><stop offset=".55" stop-color="#3a0f19"/><stop offset="1" stop-color="#1a0a0d"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#b)"/></svg>`)).png().toBuffer();
       const layers = [];
-      if (sides && leftIt && rightIt) {
+      if (false && sides && leftIt && rightIt) {
         const sw = 1100;
         for (const [it, x, fl, fr] of [[leftIt, 0, false, true], [rightIt, CW - sw, true, false]]) {
           const bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
@@ -220,6 +220,12 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
 }
 
 // ---------- face rings: each person's best smiling photo ----------
+if (process.env.NOFACES) {
+  const old = JSON.parse(await fs.readFile(path.join(OUT, 'art.json'), 'utf8').catch(() => '{}'));
+  manifest.faces = old.faces || [];
+  await fs.writeFile(path.join(OUT, 'art.json'), JSON.stringify(manifest));
+  console.log('faces kept'); process.exit(0);
+}
 const modelDir = path.join(path.dirname(new URL(import.meta.resolve('@vladmandic/face-api/package.json')).pathname), 'model');
 for (const n of ['ssdMobilenetv1', 'faceLandmark68Net', 'faceRecognitionNet', 'faceExpressionNet']) await faceapi.nets[n].loadFromDisk(modelDir);
 async function smiles(it) {
