@@ -6,14 +6,14 @@ const root = path.resolve('../..'), T = { '.html': 'text/html', '.js': 'text/jav
 const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(8765);
 const b = await chromium.launch(), out = [];
 const ID = process.env.URL || 'haldi';
-for (const [name, opts] of [['d', { viewport: { width: 1440, height: 900 } }], ['m', devices['iPhone 13']]]) {
+for (const [name, opts] of [['d', { viewport: { width: 1440, height: 1500 } }], ['m', { ...devices['iPhone 13'], viewport: { width: 390, height: 1700 } }]]) {
   const ctx = await b.newContext(opts), p = await ctx.newPage();
   await p.goto('http://localhost:8765/photos/preview.html', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000);
   for (const tab of ['photos', 'videos']) {
     await p.evaluate(([i, t]) => { const s = document.getElementById(i); s.querySelector(`.seg [data-tab="${t}"]`)?.click(); s.scrollIntoView(); }, [ID, tab]);
-    await p.waitForTimeout(3000); for (let k = 0; k < 4; k++) { await p.evaluate(([i, k]) => scrollTo(0, document.getElementById(i).getBoundingClientRect().top + scrollY + k * innerHeight * .8), [ID, k]); await p.waitForTimeout(2500); } await p.evaluate(i => document.getElementById(i).scrollIntoView(), ID); await p.waitForTimeout(3000);
+    await p.waitForTimeout(9000); await p.evaluate(i => document.getElementById(i).scrollIntoView(), ID); await p.waitForTimeout(6000);
     const y = await p.evaluate(i => document.getElementById(i).getBoundingClientRect().top + scrollY, ID), W = opts.viewport?.width || 390;
-    out.push(await p.screenshot({ type: 'jpeg', quality: 82, fullPage: true, clip: { x: 0, y, width: W, height: name === 'd' ? 1500 : 1700 } }));
+    out.push(await p.screenshot({ type: 'jpeg', quality: 82,  }));
   }
   await ctx.close();
 }
