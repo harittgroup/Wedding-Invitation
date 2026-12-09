@@ -69,7 +69,7 @@ async function main() {
   const cache = new Map(prevIdx.items.map(i => [i.id, i]));
 
   const hide = new Set(JSON.parse(await fs.readFile(path.join(ROOT, 'hide.json'), 'utf8').catch(() => '[]')));
-  const files = (await list(FOLDER)).filter(f => kindOf(f.name) && !hide.has(f.id) && !/screenshot|screen[_ -]?shot|screen[_ -]?record/i.test(f.name));
+  const files = (await list(FOLDER)).filter(f => kindOf(f.name) && !hide.has(f.id) && !/\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(f.name));
   console.log(`Found ${files.length} media files`);
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'gal-'));
   const got = [], byId = {}, thumbs = {};

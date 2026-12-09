@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Sort photos · Pulkit & Varsha</title>
+<link rel="icon" href="../../art/haritt-mark.png">
+<style>
+@font-face{font-family:Cormorant;src:url(../../fonts/cormorant-garamond-latin-500-normal.woff2)}
+:root{--wine:#7a1a2c;--gold:#b98f3e;--ivory:#f8edd6;--ink:#2b1a14;--line:#e6d6b4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ivory);color:var(--ink);font:15px/1.45 Montserrat,system-ui,-apple-system,Segoe UI,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#fbf4e4ee;backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:14px 20px}
+.hd{max-width:1280px;margin:auto;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+h1{font:600 26px/1 Cormorant,Georgia,serif;color:var(--wine);margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 13px;font:inherit;font-size:13px;font-weight:600;color:#6b5546;cursor:pointer}
+.tabs button.on{background:var(--wine);border-color:var(--wine);color:#fff}
+.tabs small{opacity:.7;margin-left:4px}
+.state{margin-left:auto;font-size:13px;font-weight:600;color:#8a7360}
+.state.ok{color:#2f7a3d}.state.err{color:#b3261e}
+.help{max-width:1280px;margin:16px auto 0;padding:0 20px;color:#6b5546;font-size:14px}
+main{max-width:1280px;margin:auto;padding:16px 20px 80px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;transition:opacity .3s,transform .3s}
+.card.done{opacity:.55}
+.ph{position:relative;aspect-ratio:1;background:#eadfca center/cover no-repeat;cursor:zoom-in}
+.ph .v{position:absolute;inset:auto auto 8px 8px;background:#000a;color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:5px}
+.meta{padding:8px 10px 0;font-size:12px;color:#8a7360;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btns{display:flex;flex-wrap:wrap;gap:5px;padding:8px 10px 10px}
+.btns button{flex:1 1 auto;border:1px solid var(--line);background:#fffaf0;border-radius:7px;padding:7px 6px;font:inherit;font-size:12px;font-weight:600;color:#5b4637;cursor:pointer;min-width:62px}
+.btns button:hover{border-color:var(--gold)}
+.btns button.on{background:var(--wine);border-color:var(--wine);color:#fff}
+.btns button.hide.on{background:#3a2a24;border-color:#3a2a24}
+.empty{grid-column:1/-1;text-align:center;padding:60px 0;color:#8a7360}
+.lock{max-width:440px;margin:18vh auto;text-align:center;padding:0 20px}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog img{max-width:96vw;max-height:94vh;display:block;border-radius:8px}
+dialog::backdrop{background:#120609e6}
+@media (max-width:600px){main{grid-template-columns:1fr 1fr;gap:10px;padding:12px}.btns button{min-width:0;font-size:11px;padding:7px 4px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="hd"><h1>Sort photos</h1><div class="tabs" id="tabs"></div><div class="state" id="state"></div></div></header>
+<p class="help">Tap where each photo belongs. <b>Hide</b> removes it from the album. Changes save on their own and show in the album within a minute.</p>
+<main id="grid"></main>
+<dialog id="big"><img alt=""></dialog>
+<script src="../data.js"></script>
+<script>
+(async () => {
+  const EDGE = 'https://media.haritt.com', $ = s => document.querySelector(s);
+  const hk = new URLSearchParams(location.hash.slice(1)).get('k');
+  if (hk) { localStorage.setItem('pv-sort-key', hk); history.replaceState(null, '', location.pathname); }
+  const KEY = localStorage.getItem('pv-sort-key');
+  if (!KEY) { document.body.innerHTML = '<div class="lock"><h1>Private page</h1><p>Please open the sorting link you were sent.</p></div>'; return; }
+  const OCC = [...GALLERY.occasions.map(o => [o.id, o.name.replace(' & ', ' & ')]), ['hide', 'Hide']];
+  const [idx, sort] = await Promise.all([fetch('../index.json', { cache: 'no-cache' }).then(r => r.json()), fetch(EDGE + '/sort', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+  const items = idx.items.filter(it => !/\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n));
+  const auto = it => (GALLERY.occasions.find(o => it.t && it.t >= o.from && it.t < o.to) || {}).id || '';
+  const where = it => sort[it.id] || auto(it);
+  let tab = 'help';
+  const TABS = [['help', 'Need your help', it => !sort[it.id] && !auto(it)], ...OCC.map(([id, n]) => [id, n, it => where(it) === id]), ['all', 'All', () => true]];
+  const pend = {}; let timer = null;
+  const state = (t, c = '') => { const s = $('#state'); s.textContent = t; s.className = 'state ' + c; };
+  function tabs() {
+    $('#tabs').innerHTML = TABS.map(([id, n, f]) => `<button data-t="${id}" class="${tab === id ? 'on' : ''}">${n}<small>${items.filter(f).length}</small></button>`).join('');
+  }
+  function grid() {
+    const f = TABS.find(t => t[0] === tab)[2], list = items.filter(f);
+    $('#grid').innerHTML = list.length ? list.map(it => `<div class="card" data-id="${it.id}">
+      <div class="ph" style="background-image:url(${EDGE}/img/${it.id}/w480)">${it.k === 'v' ? '<span class="v">VIDEO</span>' : ''}</div>
+      <div class="meta">${it.t ? it.t.replace('T', ' ').slice(5, 16) : 'No time on photo'} · ${it.n}</div>
+      <div class="btns">${OCC.map(([id, n]) => `<button data-o="${id}" class="${id === 'hide' ? 'hide ' : ''}${where(it) === id ? 'on' : ''}">${n}</button>`).join('')}</div></div>`).join('')
+      : '<div class="empty">Nothing here. All sorted.</div>';
+  }
+  async function save() {
+    const set = { ...pend }; if (!Object.keys(set).length) return;
+    state('Saving…');
+    try {
+      const r = await fetch(EDGE + '/sort', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, set }) });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || 'Could not save');
+      Object.keys(set).forEach(k => { if (pend[k] === set[k]) delete pend[k]; });
+      state('Saved', 'ok');
+    } catch (e) { state(e.message + '. Retrying…', 'err'); clearTimeout(timer); timer = setTimeout(save, 4000); }
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; tabs(); grid(); scrollTo(0, 0); return; }
+    const b = e.target.closest('[data-o]');
+    if (b) {
+      const card = b.closest('.card'), id = card.dataset.id, o = b.dataset.o;
+      const v = sort[id] === o ? '' : o;
+      if (v) sort[id] = v; else delete sort[id];
+      pend[id] = v;
+      card.querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', x.dataset.o === (sort[id] || auto(items.find(i => i.id === id)))));
+      card.classList.toggle('done', !!v);
+      tabs(); state('Unsaved changes'); clearTimeout(timer); timer = setTimeout(save, 1500);
+      return;
+    }
+    const ph = e.target.closest('.ph'); if (ph) { const d = $('#big'); d.querySelector('img').src = `${EDGE}/img/${ph.parentNode.dataset.id}/w1600`; d.showModal(); return; }
+    if (e.target.closest('dialog')) $('#big').close();
+  });
+  addEventListener('beforeunload', e => { if (Object.keys(pend).length) { save(); e.preventDefault(); } });
+  tabs(); grid();
+})();
+</script>
+</body>
+</html>

@@ -28,12 +28,30 @@
       items = d.items.map((it, i) => ({ ...it, i, r: it.w && it.h ? +(it.w / it.h).toFixed(3) : 1.333 }));
       people = d.people || []; coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
+    if (!mock) {
+      const sort = await fetch(`${EDGE}/sort`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+      items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
+      fillTimes(items);
+    }
     items.forEach(it => {
-      const o = occs.find(o => it.t && o.from && it.t >= o.from && it.t <= o.to)
-        || occs.find(o => it.f && o.name.toLowerCase().split(/\s*&\s*|\s+/).some(w => w.length > 3 && it.f.toLowerCase().includes(w))) || more();
+      if (it.hide) return;
+      const o = (it.pick && occs.find(o => o.id === it.pick)) || occs.find(o => it.t && o.from && it.t >= o.from && it.t < o.to) || more();
       o.items.push(it); it.occ = o;
     });
+    people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
     occs.forEach(o => o.best = pickBest(o));
+  }
+  // Photos without a camera time (edited/forwarded): borrow the time of the nearest IMG_#### shot from the same phone.
+  function fillTimes(list) {
+    const num = it => { const m = /^(IMG|DSC|PXL|VID)[_-]?(\d{3,})/i.exec(it.n); return m ? [m[1].toUpperCase(), +m[2]] : null; };
+    const known = list.filter(it => it.t && num(it)).map(it => [...num(it), it.t]);
+    list.forEach(it => {
+      if (it.t) return;
+      const k = num(it); if (!k) return;
+      let best = null, bd = 40;
+      for (const [p, n, t] of known) if (p === k[0] && Math.abs(n - k[1]) < bd) { bd = Math.abs(n - k[1]); best = t; }
+      if (best) it.t = best;
+    });
   }
   let moreOcc = null;
   const more = () => moreOcc || (occs.push(moreOcc = { id: 'more', name: 'More moments', line: 'Everything else worth remembering', items: [], tone: [30, 40] }), moreOcc);
@@ -56,7 +74,7 @@
   }
 
   function makeMock() {
-    const counts = { haldi: [64, 5], lagan: [29, 2], wedding: [74, 5], sangeet: [52, 6] };
+    const counts = { haldi: [64, 5], bhaat: [22, 1], lagan: [29, 2], wedding: [74, 5], sangeet: [52, 6] };
     occs.forEach(o => {
       const [np, nv] = counts[o.id] || [10, 1];
       for (let k = 0; k < np + nv; k++) {
@@ -106,7 +124,7 @@
 
   function render() {
     const list = occs.filter(o => o.items.length);
-    const photos = items.filter(i => i.k === 'p').length, vids = items.length - photos;
+    const shown = items.filter(i => !i.hide), photos = shown.filter(i => i.k === 'p').length, vids = shown.length - photos;
     $('#cover-date').textContent = `${G.date} · ${G.place}`;
     $('#cel-sub').textContent = `${plural(photos, 'photo')}${vids ? ` and ${plural(vids, 'video')}` : ''} across ${list.length} celebrations.`;
 

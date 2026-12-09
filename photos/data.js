@@ -6,7 +6,8 @@ window.GALLERY = {
   cover: null,          // Drive file id of the cover photo
   occasions: [          // from/to are IST wall-clock times; photos are placed by when they were taken
     { id: "haldi",   name: "Haldi & Mehndi", line: "Turmeric, henna and a lot of laughter", from: "2026-11-29T05:00", to: "2026-11-30T05:00", cover: null, tone: [43, 78] },
-    { id: "lagan",   name: "Lagan",          line: "Blessings before the big day",          from: "2026-11-30T05:00", to: "2026-12-01T05:00", cover: null, tone: [24, 62] },
+    { id: "bhaat",   name: "Bhaat",          line: "The morning the family arrived with blessings", from: "2026-11-30T05:00", to: "2026-11-30T15:00", cover: null, tone: [32, 70] },
+    { id: "lagan",   name: "Lagan",          line: "Blessings before the big day",          from: "2026-11-30T15:00", to: "2026-12-01T05:00", cover: null, tone: [24, 62] },
     { id: "wedding", name: "Wedding",        line: "Seven vows, two families, one story",   from: "2026-12-01T05:00", to: "2026-12-04T05:00", cover: null, tone: [350, 52] },
     { id: "sangeet", name: "Sangeet",        line: "The night everyone danced",             from: "2026-12-04T05:00", to: "2026-12-06T05:00", cover: null, tone: [322, 30] }
   ]
