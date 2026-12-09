@@ -174,11 +174,10 @@ async function cutout(it, maxH) {
   await run('rembg', ['i', '-m', 'isnet-general-use', src, dst], { timeout: 600e3 });
   return grade(sharp(dst)).png().toBuffer();
 }
-const coupleIt = byName(ART.couple || 'IMG_1339.JPG'), leftIt = byName(ART.left || 'IMG_1303.JPG'), rightIt = byName(ART.right || 'IMG_1381.jpg'), backIt = byName(ART.backdrop || 'IMG_1304.JPG');
-if (coupleIt) {
-  try {
-    const cut = await cutout(coupleIt, 2600);
-    for (const [name, CW, CH, sides] of [['cover-d.jpg', 2560, 1440, true], ['cover-m.jpg', 1290, 2300, false]]) {
+// Several cover pages: a couple pose cut out over blurred celebration photos; the page fades between them.
+async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
+  const cut = await cutout(coupleIt, 2600);
+    for (const [name, CW, CH, sides] of [[`cover-d${sfx}.jpg`, 2560, 1440, true], [`cover-m${sfx}.jpg`, 1290, 2300, false]]) {
       const back = await sharp(await orig(backIt || coupleIt)).resize(CW, CH, { fit: 'cover' }).blur(28).modulate({ brightness: .55, saturation: .9 }).tint({ r: 120, g: 40, b: 50 }).toBuffer();
       const layers = [];
       if (sides && leftIt && rightIt) {
@@ -204,9 +203,20 @@ if (coupleIt) {
       layers.push({ input: vignette(CW, CH, .5) });
       await save(sharp(back).composite(layers), name, 88);
     }
-    manifest.cover = { d: 'cover-d.jpg', m: 'cover-m.jpg' };
-    console.log('ART cover done');
-  } catch (e) { console.warn('cover failed', e.message); }
+  return { d: `cover-d${sfx}.jpg`, m: `cover-m${sfx}.jpg` };
+}
+{
+  const kv = n => items.find(it => it.id === sort[`art:cover:pose:${n}`]);
+  const poses = [kv(1) || byName(ART.couple || 'IMG_1339.JPG'), kv(2), kv(3)].filter(Boolean);
+  const poseIds = new Set(poses.map(p => p.id));
+  const pool = shown.filter(it => it.gf && it.bf && !poseIds.has(it.id)).sort((x, y) => Math.min(y.gf[3], y.bf[3]) * Math.sqrt(y.w * y.h) - Math.min(x.gf[3], x.bf[3]) * Math.sqrt(x.w * x.h));
+  const sides = [[byName(ART.left || 'IMG_1303.JPG'), byName(ART.right || 'IMG_1381.jpg'), byName(ART.backdrop || 'IMG_1304.JPG')], [pool[0], pool[1], pool[2]], [pool[3], pool[4], pool[5]]];
+  const slides = [];
+  for (const [k, pose] of poses.entries()) {
+    try { const [l, r, bk] = sides[k]; slides.push(await makeCover(pose, l || pool[k], r || pool[k + 1], bk || l, k ? `-${k + 1}` : '')); console.log(`ART cover ${k + 1}: ${pose.n}`); }
+    catch (e) { console.warn('cover failed', k, e.message); }
+  }
+  if (slides.length) manifest.cover = { ...slides[0], slides };
 }
 
 // ---------- face rings: each person's best smiling photo ----------

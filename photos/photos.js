@@ -144,7 +144,17 @@
 
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
-    if (art?.cover) { cov.classList.add('art'); cov.innerHTML = `<picture><source media="(max-aspect-ratio: 4/5)" srcset="${artUrl(art.cover.m)}"><img src="${artUrl(art.cover.d)}" alt="${esc(G.couple || '')}" onload="this.classList.add('in')"></picture>`; const im = cov.querySelector('img'); im.complete ? ready() : im.addEventListener('load', ready); }
+    if (art?.cover) {
+      // Album cover: a few designed pages that slowly melt into each other.
+      const sl = art.cover.slides?.length ? art.cover.slides : [art.cover];
+      cov.classList.add('art');
+      cov.innerHTML = sl.map((c, k) => `<picture class="cs${k ? '' : ' on'}"><source media="(max-aspect-ratio: 4/5)" srcset="${artUrl(c.m)}"><img src="${artUrl(c.d)}" alt="${k ? '' : esc(G.couple || '')}" ${k ? 'loading="lazy"' : ''} onload="this.classList.add('in')"></picture>`).join('');
+      const im = cov.querySelector('img'); im.complete ? ready() : im.addEventListener('load', ready);
+      if (sl.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let k = 0; const ps = cov.querySelectorAll('.cs');
+        setInterval(() => { if (document.hidden) return; ps[k].classList.remove('on'); k = (k + 1) % ps.length; ps[k].querySelector('img').classList.add('in'); ps[k].classList.add('on'); }, 7000);
+      }
+    }
     else if (c.ph) { cov.classList.add('ph'); cov.setAttribute('style', phStyle({ ...c.ph, s: 45 })); ready(); }
     else if (hero.length > 1 && !G.cover) film(cov);
     else { const pre = new Image(); pre.onload = pre.onerror = ready; pre.src = big(c.id); cov.style.backgroundImage = `url("${pre.src}"),url("${direct(c.id, 1920)}")`; }

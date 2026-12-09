@@ -410,3 +410,7 @@ main{padding-bottom:20px}
 .cover-text::before{content:"";position:absolute;left:50%;top:50%;width:min(1100px,120%);height:150%;translate:-50% -50%;z-index:-1;background:radial-gradient(closest-side,#12060acc,#12060a66 55%,transparent);pointer-events:none}
 .cover-media.art~.cover-shade{background:linear-gradient(180deg,#1a0a0d55 0%,transparent 26%,transparent 40%,#1a0a0dd9 78%,#12060a 100%)}
 .cover-text{isolation:isolate}
+.cover-media.art .cs{position:absolute;inset:0;opacity:0;transition:opacity 2.4s ease}
+.cover-media.art .cs.on{opacity:1}
+.cover-media.art .cs img{transform:scale(1.06);transition:opacity 1.6s ease,transform 9s ease-out}
+.cover-media.art .cs.on img.in{transform:scale(1)}
