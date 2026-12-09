@@ -545,9 +545,15 @@
     function jumpTo(id) {
       const el = document.getElementById(id); if (!el) return;
       const y = () => el.getBoundingClientRect().top + scrollY - ($('#occ-nav').offsetHeight || 60);
-      scrollTo({ top: y(), behavior: 'instant' }); history.replaceState(null, '', '#' + id);
-      let n = 0; const fix = () => { const d = y() - scrollY; if (Math.abs(d) > 2) scrollTo({ top: y(), behavior: 'instant' }); if (++n < 40) requestAnimationFrame(fix); };
-      requestAnimationFrame(fix);
+      history.replaceState(null, '', '#' + id);
+      // Smooth scroll that re-aims every frame, so sections growing on the way can't push it off target.
+      const y0 = scrollY, dist = Math.abs(y() - y0), dur = Math.min(1100, 450 + dist / 8), t0 = performance.now();
+      const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      let after = 0;
+      const step = now => { const t = Math.min(1, (now - t0) / dur); scrollTo({ top: y0 + (y() - y0) * ease(t), behavior: 'instant' });
+        if (t < 1) return requestAnimationFrame(step);
+        if (Math.abs(y() - scrollY) > 2) scrollTo({ top: y(), behavior: 'instant' }); if (++after < 30) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
     }
     addEventListener('hashchange', fromHash);
 
