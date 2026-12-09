@@ -2,6 +2,16 @@
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+// fetch:<id>,<id>  → print each photo (w1400 from the edge) as base64 between PIC-BEGIN <id> / PIC-END
+if ((process.env.URL || '').startsWith('fetch:')) {
+  for (const id of process.env.URL.slice(6).split(',')) {
+    const r = await fetch(`https://media.haritt.com/img/${id}/w1400`).catch(() => null);
+    if (!r?.ok) { console.log('PICFAIL ' + id); continue; }
+    const b = Buffer.from(await r.arrayBuffer()).toString('base64');
+    console.log('PIC-BEGIN ' + id); for (let i = 0; i < b.length; i += 8000) console.log(b.slice(i, i + 8000)); console.log('PIC-END');
+  }
+  process.exit(0);
+}
 const root = path.resolve('../..'), T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.onnx': 'application/octet-stream', '.bin': 'application/octet-stream' };
 const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(8765);
 const b = await chromium.launch(), out = [];
