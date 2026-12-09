@@ -131,7 +131,7 @@
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
       : `<img src=""${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
-    return `<button class="tile${it.k === 'v' ? ' v' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}</button>`;
+    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more">+${it.more}</span>` : ''}</button>`;
   }
   const coverOf = o => items.find(it => it.id === o.cover) || o.best.find(it => it.r > 1.2) || o.best[0] || o.items[0];
   const countLine = o => { const p = o.items.filter(i => i.k === 'p').length, v = o.items.length - p; return [p && plural(p, 'photo'), v && plural(v, 'video')].filter(Boolean).join(' · '); };
@@ -227,16 +227,24 @@
   const unlock = () => { if (locks && !--locks) { body.classList.remove('locked'); scrollTo(0, sy); } };
 
   // Add tiles 40 at a time; the next batch loads when the end of the grid comes near the screen.
-  function chunked(g, list, n = 40) {
+  // Near-identical shots taken seconds apart show as one photo (the sharpest) with a small "+N"; the viewer still has every one.
+  function bursts(list) {
+    const out = []; let grp = [], prev = 0;
+    const flush = () => { if (!grp.length) return; const top = grp.reduce((a, b) => ((b.q || 0) > (a.q || 0) ? b : a)); top.more = grp.length - 1; out.push(top); grp = []; };
+    list.forEach(it => { const t = it.t ? Date.parse(it.t) : 0; if (!t || !prev || t - prev > 5000) flush(); grp.push(it); prev = t; });
+    flush(); return out;
+  }
+  let g_stack = false;
+  function chunked(g, list, n = 40, stack = false) {
     let at = 0;
-    const more = () => { g.insertAdjacentHTML('beforeend', list.slice(at, at + n).map(tile).join('')); at += n; if (at < list.length) io.observe(g.lastElementChild); };
+    const more = () => { g_stack = stack; g.insertAdjacentHTML('beforeend', list.slice(at, at + n).map(tile).join('')); g_stack = false; at += n; if (at < list.length) io.observe(g.lastElementChild); };
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); more(); } }), { rootMargin: '900px 0px' });
     more();
   }
   function expand(id) {
     const o = occs.find(o => o.id === id), g = $(`[data-grid="${id}"]`);
     if (!g) return;
-    if (!g.dataset.full) { g.dataset.full = 1; chunked(g, o.items.filter(i => i.k === 'p')); }
+    if (!g.dataset.full) { g.dataset.full = 1; chunked(g, bursts(o.items.filter(i => i.k === 'p')), 40, true); }
     return g;
   }
 
