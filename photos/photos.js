@@ -361,7 +361,10 @@
   }
   function close() { if (V.hidden) return; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
   function play() {
-    const pics = list.filter(i => i.k === 'p'); if (!pics.length) return;
+    // Slideshow shows different moments: photos of the same pose (taken within 20 s, same number of people) count once, the clearest one.
+    const distinct = l => { const out = []; let last = null; for (const it of l) { const t = it.t ? Date.parse(it.t) : 0; if (last && t && last.t0 && Math.abs(t - last.t0) < 20000 && Math.abs((it.fc || 0) - (last.it.fc || 0)) <= 1) { if ((it.q || 0) > (last.it.q || 0)) { out[out.length - 1] = it; last.it = it; } continue; } out.push(it); last = { it, t0: t }; } return out; };
+    const cur0 = list[idx], pics = distinct(list.filter(i => i.k === 'p')); if (!pics.length) return;
+    if (cur0 && cur0.k === 'p' && !pics.includes(cur0)) { const k = pics.findIndex(p => Math.abs(Date.parse(p.t || 0) - Date.parse(cur0.t || 0)) < 20000); if (k >= 0) pics[k] = cur0; }
     const cur = list[idx]; list = pics; idx = Math.max(0, pics.indexOf(cur)); if (cur.k !== 'p') show(false);
     playing = true; V.classList.add('playing'); $('#v-play span').textContent = 'Pause'; tick(); hideChrome();
     if (musicOn) window.AlbumMusic?.start(); syncMusic();
