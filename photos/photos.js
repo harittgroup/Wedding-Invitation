@@ -132,7 +132,7 @@
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
       : `<img src=""${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
-    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more">+${it.more}</span>` : ''}</button>`;
+    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more">+${it.more}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
   }
   const coverOf = o => items.find(it => it.id === o.cover) || o.best.find(it => it.r > 1.2) || o.best[0] || o.items[0];
   const countLine = o => { const p = o.items.filter(i => i.k === 'p').length, v = o.items.length - p; return [p && plural(p, 'photo'), v && plural(v, 'video')].filter(Boolean).join(' · '); };
@@ -178,6 +178,7 @@
             ${pics.length ? `<button type="button" role="tab" data-tab="photos" aria-selected="true">Photos<small data-pc>${pics.length}</small></button>` : ''}
             ${vids.length ? `<button type="button" role="tab" data-tab="videos" aria-selected="${!pics.length}">Videos<small data-vc>${vids.length}</small></button>` : ''}
             ${hasMore ? `<button type="button" role="tab" data-tab="best" aria-selected="false"><span class="lg">Best moments</span><span class="sm">Best</span><small>${o.best.length}</small></button>` : ''}
+            ${pics.length ? `<button type="button" class="sel-go" data-sel-go><svg><use href="#i-check"/></svg>Select</button>` : ''}
           </div>
           ${vids.length ? `<div class="vids-wrap"><div class="videos">${vids.map(tile).join('')}</div></div>` : ''}
           ${pics.length ? `
@@ -321,7 +322,7 @@
         ${faceHTML}
         <h2>${esc(title)}</h2>
         <p>${plural(n - nv, 'photo')}${nv ? ` and ${plural(nv, 'video')}` : ''} · ${groups.length === 1 ? groups[0][0].name : `${groups.length} celebrations`}</p>
-        <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button></div>
+        <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button><button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button></div>
       </div>
       ${groups.length > 1 ? `<nav class="mine-chips" aria-label="Celebrations">${groups.map(([o, l]) => `<a href="#mine-${o.id}" data-mine-jump="${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}>${esc(o.name)}<small>${l.length}</small></a>`).join('')}</nav>` : ''}
       ${groups.map(([o, l]) => `<div class="mine-occ" id="mine-${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}><div class="mine-occ-h"><h3>${esc(o.name)}</h3><span>${l.length}</span></div><div class="grid" data-mine-grid="${o.id}"></div></div>`).join('')}`;
@@ -570,12 +571,38 @@
   }
   const syncMaybe = () => { const n = $$('#maybe-row .mb[aria-pressed="true"]').length; $('#maybe-add').disabled = !n; $('#maybe-add span').textContent = n ? `Add ${n}` : 'Add'; };
 
+  // ---------- Select photos to download ----------
+  const picked = new Set();
+  let selOn = false, pressT = 0, pressed = false;
+  function selSync() {
+    $$('.tile.is-sel').forEach(t => { if (!picked.has(+t.dataset.i)) t.classList.remove('is-sel'); });
+    picked.forEach(i => $$(`.tile[data-i="${i}"]`).forEach(t => t.classList.add('is-sel')));
+    const n = picked.size;
+    $('#sel-n').textContent = n ? `${n} selected` : 'Tap photos to select';
+    $('#sel-dl').disabled = !n;
+  }
+  function selStart(first) {
+    selOn = true; body.classList.add('sel-on'); $('#selbar').hidden = false;
+    if (first != null) picked.add(first);
+    selSync();
+  }
+  function selEnd() { selOn = false; picked.clear(); body.classList.remove('sel-on'); $('#selbar').hidden = true; selSync(); }
+  function selToggle(i) { if (items[i].k !== 'p') return; picked.has(i) ? picked.delete(i) : picked.add(i); selSync(); }
+  // Phone: press and hold a photo to start selecting.
+  addEventListener('touchstart', e => { const t = e.target.closest('.tile:not(.v)'); if (!t || selOn) return; pressed = false; pressT = setTimeout(() => { pressed = true; navigator.vibrate?.(15); selStart(+t.dataset.i); }, 480); }, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(ev => addEventListener(ev, () => clearTimeout(pressT), { passive: true }));
+  addEventListener('contextmenu', e => { if (e.target.closest('.tile') && matchMedia('(hover:none)').matches) e.preventDefault(); });
+
   // ---------- Wire up ----------
   function wire() {
     document.addEventListener('click', e => {
       const mb = e.target.closest('[data-mb]'); if (mb) { mb.setAttribute('aria-pressed', mb.getAttribute('aria-pressed') !== 'true'); return syncMaybe(); }
       if (e.target.closest('#maybe-no')) { $('#maybe').hidden = true; return; }
       if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []); $$('#maybe-row .mb[aria-pressed="true"]').forEach(b => set.add(+b.dataset.mb)); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace); }
+      if (e.target.closest('[data-sel-go]')) return selOn ? selEnd() : selStart();
+      if (e.target.closest('#sel-x')) return selEnd();
+      if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
+      if (selOn) { const st = e.target.closest('.tile'); if (st) { e.preventDefault(); if (pressed) { pressed = false; return; } return selToggle(+st.dataset.i); } }
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
       const t = e.target.closest('.tile'); if (t) return open(items[+t.dataset.i]);
       const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = bursts((filtered || items).filter(i => i.occ === o && i.k === 'p')); if (src.length) { open(src[0], src); play(); } return; }
@@ -660,6 +687,7 @@
     addEventListener('keydown', e => {
       if (!V.hidden) { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') { stop(); go(-1); } if (e.key === 'ArrowRight') { stop(); go(1); } if (e.key === ' ') { e.preventDefault(); playing ? stop() : play(); } }
       else if (!D.hidden && e.key === 'Escape') closeDl();
+      else if (selOn && e.key === 'Escape') selEnd();
       else if (!sheet.hidden && e.key === 'Escape') closeSheet();
     });
     // Jump to a celebration without smooth-scrolling through others (their grids grow as they pass, which moved the target).

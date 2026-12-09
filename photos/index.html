@@ -19,10 +19,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://media.haritt.com">
 <link rel="preload" href="../fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="photos.css?v=37">
-<script defer src="data.js?v=37"></script>
-<script defer src="music.js?v=37"></script>
-<script defer src="photos.js?v=37"></script>
+<link rel="stylesheet" href="photos.css?v=38">
+<script defer src="data.js?v=38"></script>
+<script defer src="music.js?v=38"></script>
+<script defer src="photos.js?v=38"></script>
 <script type="speculationrules">{"prerender":[{"source":"list","urls":["../story/"],"eagerness":"moderate"}]}</script>
 <style>@view-transition{navigation:auto}</style>
 </head>
@@ -169,6 +169,7 @@
     <button class="v-act" type="button" id="v-full"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Full screen</span></button>
   </div>
 </div>
+<div class="selbar" id="selbar" hidden role="toolbar" aria-label="Selected photos"><button type="button" id="sel-x" aria-label="Cancel selection"><svg><use href="#i-x"/></svg></button><span id="sel-n" aria-live="polite">Tap photos to select</span><button type="button" id="sel-dl" disabled><svg><use href="#i-down"/></svg>Download</button></div>
 <button class="fav-pill" type="button" id="fav-pill" hidden><svg><use href="#i-heart"/></svg><span>Favourites</span><b id="fav-count">0</b></button>
 
 <div class="sheet-wrap" id="dl" hidden>
