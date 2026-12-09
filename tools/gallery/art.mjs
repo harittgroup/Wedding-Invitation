@@ -94,7 +94,8 @@ function best(list, n) {
     if (kind(it) !== 'both' && out.some(o => kind(o) === kind(it))) continue; // no repeated solo shots of one person
     out.push(it);
   }
-  for (const it of [...list].sort((a, b) => sc(b) - sc(a))) { if (out.length >= n) break; if (!out.includes(it) && !out.some(o => near(o, it))) out.push(it); }
+  const grp = it => kind(it) === 'o' && it.fc >= 2 ? 1 : 0;
+  for (const it of [...list].sort((a, b) => grp(b) - grp(a) || sc(b) - sc(a))) { if (out.length >= n) break; if (!out.includes(it) && !out.some(o => near(o, it))) out.push(it); }
   out.sort((a, b) => (kind(b) === 'both') - (kind(a) === 'both') || ((b.gf || b.bf) ? 1 : 0) - ((a.gf || a.bf) ? 1 : 0));
   return out;
 }
@@ -106,7 +107,7 @@ for (const o of G.occasions) {
   if (!list.length) continue;
   const pick = best(list.filter(it => !used.has(it.id)), 3); if (!pick.length) continue;
   pick.forEach(p => used.add(p.id));
-  const card = await save((await faceCrop(pick[0], boxesOf(pick[0]).length ? boxesOf(pick[0]) : allBoxes(pick[0]), 900, 1290, { focusY: .36, fill: .5 })).composite([{ input: vignette(900, 1290, .35) }]), `card-${o.id}.jpg`);
+  const card = await save((await faceCrop(pick[0], boxesOf(pick[0]).length ? boxesOf(pick[0]) : allBoxes(pick[0]), 900, 1290, { focusY: .34, fill: .3 })).composite([{ input: vignette(900, 1290, .35) }]), `card-${o.id}.jpg`);
   // Banner (desktop): text side on the left in deep wine, the moments on the right melting into it.
   const BW = 2400, BH = 900, PX = 860, PW = BW - PX;
   const parts = pick.length >= 3 ? [[PX, 700, true, true], [PX + 560, 560, true, true], [BW - 700, 700, true, false]] : pick.length === 2 ? [[PX, 900, true, true], [BW - 900, 900, true, false]] : [[PX, PW, true, false]];
@@ -120,7 +121,7 @@ for (const o of G.occasions) {
   const banner = await save(sharp({ create: { width: BW, height: BH, channels: 3, background: '#2a0d14' } }).composite([...order, { input: side }, { input: vignette(BW, BH, .35) }]), `banner-${o.id}.jpg`);
   // Banner (phone): the best moment on top, fading into wine at the bottom where the title sits.
   const MW = 1080, MH = 1260;
-  const top1 = await faceCrop(pick[0], boxesOf(pick[0]).length ? boxesOf(pick[0]) : allBoxes(pick[0]), MW, MH, { focusY: .3, fill: .55 });
+  const mp = pick[1] || pick[0], top1 = await faceCrop(mp, boxesOf(mp).length ? boxesOf(mp) : allBoxes(mp), MW, MH, { focusY: .32, fill: .34 });
   const fade = Buffer.from(`<svg width="${MW}" height="${MH}"><defs><linearGradient id="f" x1="0" x2="0" y1="0" y2="1"><stop offset=".45" stop-color="#2a0d14" stop-opacity="0"/><stop offset=".78" stop-color="#2a0d14" stop-opacity=".88"/><stop offset="1" stop-color="#1a0a0d"/></linearGradient></defs><rect width="${MW}" height="${MH}" fill="url(#f)"/></svg>`);
   const bannerM = await save(top1.composite([{ input: fade }]), `banner-${o.id}-m.jpg`);
   manifest.occ[o.id] = { card, banner, bannerM, from: pick.map(p => p.n) };
