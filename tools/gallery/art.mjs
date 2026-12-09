@@ -151,7 +151,7 @@ if (process.env.CAND) {
   }
   await sharp({ create: { width: 8 * 304, height: Math.ceil(tiles.length / 8) * 224, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 78 }).toFile(path.join(TMP, 'sheet.jpg'));
   console.log('CANDS ' + names.join('|'));
-  console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64')); console.log('SHEET-END');
+  console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64').match(/.{1,6000}/g).join('\n')); console.log('SHEET-END');
   process.exit(0);
 }
 
@@ -267,5 +267,5 @@ const files = (await fs.readdir(OUT)).filter(f => f.endsWith('.jpg'));
 const tiles = [];
 for (const [k, f] of files.entries()) tiles.push({ input: await sharp(path.join(OUT, f)).resize(360, 240, { fit: 'contain', background: '#fff' }).jpeg().toBuffer(), left: (k % 5) * 364, top: Math.floor(k / 5) * 244 });
 await sharp({ create: { width: 5 * 364, height: Math.ceil(tiles.length / 5) * 244, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 80 }).toFile(path.join(TMP, 'sheet.jpg'));
-console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64')); console.log('SHEET-END');
+console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64').match(/.{1,6000}/g).join('\n')); console.log('SHEET-END');
 console.log('FILES ' + files.join(' '));
