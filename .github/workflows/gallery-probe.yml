@@ -1,0 +1,13 @@
+name: Drive access probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe
+        run: |
+          for id in 1ZpUW35q2gc6ZOVuni5vYRTKVR6836-qw 1kpuYWZKnnyTVE6SP50cGyBsBvIVnQQlh; do
+            for u in "https://lh3.googleusercontent.com/d/$id=m18" "https://lh3.googleusercontent.com/d/$id=m22" "https://lh3.googleusercontent.com/d/$id=m37" "https://lh3.googleusercontent.com/d/$id=dv" "https://lh3.googleusercontent.com/d/$id=s0-d" "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" "https://drive.google.com/file/d/$id/preview"; do
+              r=$(curl -s -L -r 0-99999 -o /tmp/b -w "%{http_code} %{content_type} %{size_download}" "$u"); echo "::notice::$id ${u:8:55} -> $r $(head -c 12 /tmp/b | xxd -p | head -c 24)"
+            done
+          done
