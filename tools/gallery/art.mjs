@@ -247,7 +247,7 @@ async function bestFace(key, name, list, ref) {
     if (!top || s > top.s) top = { s, it, f };
   }
   if (!top) return;
-  const img = await faceCrop(top.it, [top.f.box], 480, 480, { focusY: .46, fill: .7 });
+  const img = await faceCrop(top.it, [top.f.box], 480, key === 'groom' || key === 'bride' ? 640 : 480, { focusY: .44, fill: key === 'groom' || key === 'bride' ? .5 : .7 });
   manifest.faces.push({ key, name, img: await save(img, `face-${key}.jpg`, 88), items: list.map(it => it.i) });
   console.log(`FACE ${key}: ${top.it.n} happy ${top.f.happy.toFixed(2)}`);
 }
@@ -298,6 +298,8 @@ await bestFace('bride', bn, bSet, RB);
 {
   const both = idx.couple.both.items.map(i => items[i]).filter(it => !it.hidden && it.k === 'p' && (it.gf = faceOf(it, RG, .4)) && (it.bf = faceOf(it, RB, .4))).sort((a, b) => Math.min(b.gf[3], b.bf[3]) - Math.min(a.gf[3], a.bf[3])).slice(0, 16);
   let top = null;
+  const pinned = items.find(it => it.id === sort['art:face:both']) || byName(ART.both || '');
+  if (pinned && (pinned.gf = faceOf(pinned, RG, .45)) && (pinned.bf = faceOf(pinned, RB, .45))) { top = { s: 99, it: pinned, boxes: [pinned.gf.slice(0, 4), pinned.bf.slice(0, 4)] }; both.length = 0; }
   for (const it of both) {
     const fs_ = await smiles(it).catch(() => []);
     const g = match(fs_, it.gf.slice(0, 4)), b = match(fs_, it.bf.slice(0, 4));
@@ -305,15 +307,25 @@ await bestFace('bride', bn, bSet, RB);
     const s = Math.min(g.happy, b.happy) * 1.5 + (g.front + b.front) * .4 + (g.happy + b.happy) * .3;
     if (!top || s > top.s) top = { s, it, boxes: [g.box, b.box] };
   }
-  if (top) { manifest.faces.push({ key: 'both', name: 'Together', img: await save(await faceCrop(top.it, top.boxes, 480, 480, { focusY: .45, fill: .78 }), 'face-both.jpg', 88), items: idx.couple.both.items }); console.log(`FACE both: ${top.it.n}`); }
+  if (top) { manifest.faces.push({ key: 'both', name: 'Together', img: await save(await faceCrop(top.it, top.boxes, 480, 640, { focusY: .42, fill: .62 }), 'face-both.jpg', 88), items: idx.couple.both.items }); console.log(`FACE both: ${top.it.n}`); }
 }
-// Family members with the most photos (not the couple).
+// Mom and Dad first (from the anniversary day), then family members with the most photos (not the couple).
+const oldDesc = rep => { const it = items[rep[0]]; const f = (byId[it.id] || []).map(f => [iou(f.slice(0, 4), rep.slice(1)), f]).sort((a, b) => b[0] - a[0])[0]; return f && f[0] > .3 ? dec(f[1][4]) : null; };
+const parentSets = [];
+for (const [key, name] of [['mom', 'Mom'], ['dad', 'Dad']]) {
+  const p = idx.parents?.[key]; if (!p) continue;
+  const rd = oldDesc(p.rep); if (!rd) continue;
+  const before = manifest.faces.length;
+  await bestFace(key, name, p.items.map(i => items[i]), rd);
+  if (manifest.faces.length > before) { manifest.faces[manifest.faces.length - 1].fam = 1; parentSets.push(new Set(p.items)); }
+}
 const coupleIdx = new Set([...idx.couple.groom.items, ...idx.couple.bride.items]);
 let extra = 0;
 for (const [k, p] of idx.people.entries()) {
   if (extra >= 5 || p.items.length < 60) break;
   const overlap = p.items.filter(i => coupleIdx.has(i)).length / p.items.length;
   if (overlap > .6) continue;
+  if (parentSets.some(s => p.items.filter(i => s.has(i)).length / p.items.length > .5)) continue;
   const repIt = items[p.rep[0]], rf = (byId[repIt.id] || []).map(f => [Math.abs(f[0] - p.rep[1]) + Math.abs(f[1] - p.rep[2]), f]).sort((a, b) => a[0] - b[0])[0]?.[1];
   if (!rf) continue;
   const rd = dec(rf[4]); if (dist(rd, RG) < .45 || dist(rd, RB) < .45) continue;
