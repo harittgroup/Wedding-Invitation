@@ -17,10 +17,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://media.haritt.com">
 <link rel="preload" href="../fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="photos.css?v=24">
+<link rel="stylesheet" href="photos.css?v=26">
 <script>window.GALLERY_ART_PREVIEW=1</script>
-<script defer src="data.js?v=24"></script>
-<script defer src="photos.js?v=24"></script>
+<script defer src="data.js?v=26"></script>
+<script defer src="photos.js?v=26"></script>
 </head>
 <body class="loading">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -61,18 +61,19 @@
   <a class="scroll-cue" href="#find" aria-label="Scroll down"><svg><use href="#i-down2"/></svg></a>
 </header>
 
-<section class="find" id="find" aria-labelledby="find-title">
-  <div class="wrap">
-    <div class="sec-head">
-      <h2 id="find-title">Find yourself</h2>
-      <p>Take a selfie to see every photo you are in.</p>
+<section class="find fy2" id="find" aria-labelledby="find-title">
+  <div class="fy2-in">
+    <div class="fy2-card">
+      <div class="fy2-stack" id="fy-stack" aria-hidden="true"></div>
+      <h2 id="find-title">Find every photo of you</h2>
+      <p class="fy2-sub">Take one selfie and see every photo you are in, from all the celebrations.</p>
+      <button class="fy2-btn" type="button" data-find><svg><use href="#i-cam"/></svg>Take a selfie &amp; find your photos</button>
+      <p class="fy2-note"><svg><use href="#i-lock"/></svg>Matched on your phone. Your selfie is never uploaded.</p>
     </div>
-  </div>
-  <div class="people" id="people">
-    <button class="person selfie" type="button" data-find>
-      <span class="ring"><svg><use href="#i-cam"/></svg></span>
-      <b>Use a selfie</b><small>Fastest way</small>
-    </button>
+    <div class="fy2-people">
+      <div class="fy2-head"><h3>People</h3><span>Tap a face to see their photos</span></div>
+      <div class="people" id="people"></div>
+    </div>
   </div>
 </section>
 
@@ -88,6 +89,13 @@
 
 <nav class="occ-nav" id="occ-nav" aria-label="Jump to a celebration"><div class="occ-in"><div class="occ-track" id="occ-track"></div><a class="nav-mark" href="https://developers.haritt.com/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span class="flame"></span></a></div></nav>
 
+<div class="maybe" id="maybe" hidden>
+  <div class="maybe-in">
+    <p class="maybe-t"><b>Are these you too?</b><span>We are not fully sure about these <span id="maybe-n"></span>. Tap the ones that are you.</span></p>
+    <div class="maybe-row" id="maybe-row"></div>
+    <div class="maybe-act"><button class="btn small line" type="button" id="maybe-no">None of these</button><button class="btn small wine" type="button" id="maybe-add" disabled><svg><use href="#i-check"/></svg><span>Add</span></button></div>
+  </div>
+</div>
 <div class="found" id="found" hidden>
   <div class="found-inner">
     <span class="found-face" id="found-face"></span>
