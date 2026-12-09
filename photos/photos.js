@@ -479,6 +479,11 @@
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
       const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); return showSet(new Set(people[+p.dataset.person].items), 'me', p.querySelector('.ring').getAttribute('style')); }
       if (e.target.closest('[data-days-close]')) { hideDays(); return $('#celebrations').scrollIntoView({ behavior: 'smooth' }); }
+      if (e.target.closest('[data-album]')) {
+        // Album mode: every celebration in order, best moments first, as a slow slideshow.
+        const all = occs.filter(o => o.items.length && o.id !== 'more').sort((x, y) => (x.from || 'z').localeCompare(y.from || 'z')).flatMap(o => (o.best.length ? o.best : o.items).filter(i => i.k === 'p'));
+        if (all.length) { open(all[0], all); play(); } return;
+      }
       if (e.target.closest('[data-find]')) return openSheet();
     });
     $('#found-clear').onclick = clearFound;

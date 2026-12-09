@@ -414,3 +414,4 @@ main{padding-bottom:20px}
 .cover-media.art .cs.on{opacity:1}
 .cover-media.art .cs img{transform:scale(1.06);transition:opacity 1.6s ease,transform 9s ease-out}
 .cover-media.art .cs.on img.in{transform:scale(1)}
+@media (max-width:700px){.cover-actions{gap:10px}.cover-actions .btn.glass{height:46px}}
