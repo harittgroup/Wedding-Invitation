@@ -132,7 +132,7 @@
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
       : `<img src="${img(it.id, 640)}"${it.fy != null ? ` style="object-position:50% ${Math.max(0, Math.min(100, it.fy - 8))}%"` : ''} alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
-    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more">+${it.more}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
+    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more"><i></i>${it.more + 1}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
   }
   const coverOf = o => items.find(it => it.id === o.cover) || o.best.find(it => it.r > 1.2) || o.best[0] || o.items[0];
   const countLine = o => { const p = o.items.filter(i => i.k === 'p').length, v = o.items.length - p; return [p && plural(p, 'photo'), v && plural(v, 'video')].filter(Boolean).join(' · '); };
@@ -232,7 +232,7 @@
   // Near-identical shots taken seconds apart show as one photo (the sharpest) with a small "+N"; the viewer still has every one.
   function bursts(list) {
     const out = []; let grp = [], prev = 0;
-    const flush = () => { if (!grp.length) return; const top = grp.reduce((a, b) => ((b.q || 0) > (a.q || 0) ? b : a)); top.more = grp.length - 1; out.push(top); grp = []; };
+    const flush = () => { if (!grp.length) return; const top = grp.reduce((a, b) => ((b.q || 0) > (a.q || 0) ? b : a)); top.more = grp.length - 1; top.grp = grp.length > 1 ? grp.slice() : null; out.push(top); grp = []; };
     list.forEach(it => { const t = it.t ? Date.parse(it.t) : 0; if (!t || !prev || t - prev > 5000) flush(); grp.push(it); prev = t; });
     flush(); return out;
   }
@@ -242,6 +242,14 @@
     const more = () => { g_stack = stack; g.insertAdjacentHTML('beforeend', list.slice(at, at + n).map(tile).join('')); g_stack = false; at += n; if (at < list.length) io.observe(g.lastElementChild); };
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); more(); } }), { rootMargin: '900px 0px' });
     more();
+  }
+  // Tap a stack: its photos spread out in place, right after it.
+  function unstack(t) {
+    const top = items[+t.dataset.i]; t.classList.remove('stack'); t.querySelector('.more')?.remove();
+    const rest = (top.grp || []).filter(m => m !== top);
+    t.insertAdjacentHTML('afterend', rest.map(tile).join(''));
+    let n = t.nextElementSibling; rest.forEach((_, k) => { if (!n) return; n.classList.add('popin'); n.style.animationDelay = (k * 45) + 'ms'; n = n.nextElementSibling; });
+    toast(rest.length + 1 + ' photos taken together');
   }
   function expand(id) {
     const o = occs.find(o => o.id === id), g = $(`[data-grid="${id}"]`);
@@ -645,7 +653,8 @@
       if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return set.length <= 3 ? saveFew(set) : openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
       if (selOn) { const st = e.target.closest('.tile'); if (st) { e.preventDefault(); if (pressed) { pressed = false; return; } return selToggle(+st.dataset.i); } }
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
-      const t = e.target.closest('.tile'); if (t) return open(items[+t.dataset.i]);
+      const t = e.target.closest('.tile'); if (t && t.classList.contains('stack')) return unstack(t);
+      if (t) return open(items[+t.dataset.i]);
       const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = bursts((filtered || items).filter(i => i.occ === o && i.k === 'p')); if (src.length) { open(src[0], src); play(); } return; }
       const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
       const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
