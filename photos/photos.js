@@ -150,7 +150,7 @@
     else { const pre = new Image(); pre.onload = pre.onerror = ready; pre.src = big(c.id); cov.style.backgroundImage = `url("${pre.src}"),url("${direct(c.id, 1920)}")`; }
     setTimeout(ready, 2500);
 
-    $('#chapters').innerHTML = list.map(o => { const cv = coverOf(o); return `
+    $('#chapters').innerHTML = list.filter(o => o.id !== 'more' || list.length < 7).map(o => { const cv = coverOf(o); return `
       <a class="chapter" href="#${o.id}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `background-image:url('${artUrl(art.occ[o.id].card)}')` : bgOf(cv, 640)}"></span>
       <span class="chapter-t"><b>${esc(o.name)}</b><small>${countLine(o)}</small></span></a>`; }).join('');
 
