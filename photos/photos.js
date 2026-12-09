@@ -15,7 +15,9 @@
   const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}`;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  let items = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover;
+  let items = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover, art = null;
+  const ARTON = window.GALLERY_ART_PREVIEW || G.artLive;
+  const artUrl = f => `art/${f}?v=${art.v}`;
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
 
   // ---------- Data ----------
@@ -41,6 +43,12 @@
       const o = (it.pick && occs.find(o => o.id === it.pick)) || occs.find(o => it.t && o.from && it.t >= o.from && it.t < o.to) || (it.g && occs.find(o => o.id === it.g)) || more();
       o.items.push(it); it.occ = o;
     });
+    if (!mock && ARTON) art = await fetch('art/art.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (art?.faces?.length) {
+      const by = Object.fromEntries(art.faces.map(f => [f.key, f])), keys = ['groom', 'bride', 'both'];
+      people.forEach((p, k) => { const f = by[keys[k]]; if (f) p.art = f.img; });
+      art.faces.filter(f => !keys.includes(f.key)).forEach(f => people.push({ items: f.items, art: f.img, name: f.name || '' }));
+    }
     people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
     occs.forEach(o => o.best = pickBest(o));
   }
@@ -133,13 +141,14 @@
 
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
-    if (c.ph) { cov.classList.add('ph'); cov.setAttribute('style', phStyle({ ...c.ph, s: 45 })); ready(); }
+    if (art?.cover) { cov.classList.add('art'); cov.innerHTML = `<picture><source media="(max-aspect-ratio: 4/5)" srcset="${artUrl(art.cover.m)}"><img src="${artUrl(art.cover.d)}" alt="${esc(G.couple || '')}" onload="this.classList.add('in')"></picture>`; const im = cov.querySelector('img'); im.complete ? ready() : im.addEventListener('load', ready); }
+    else if (c.ph) { cov.classList.add('ph'); cov.setAttribute('style', phStyle({ ...c.ph, s: 45 })); ready(); }
     else if (hero.length > 1 && !G.cover) film(cov);
     else { const pre = new Image(); pre.onload = pre.onerror = ready; pre.src = big(c.id); cov.style.backgroundImage = `url("${pre.src}"),url("${direct(c.id, 1920)}")`; }
     setTimeout(ready, 2500);
 
     $('#chapters').innerHTML = list.map(o => { const cv = coverOf(o); return `
-      <a class="chapter" href="#${o.id}"><span class="bg${cv.ph ? ' ph' : ''}" style="${bgOf(cv, 640)}"></span>
+      <a class="chapter" href="#${o.id}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `background-image:url('${artUrl(art.occ[o.id].card)}')` : bgOf(cv, 640)}"></span>
       <span class="chapter-t"><b>${esc(o.name)}</b><small>${countLine(o)}</small></span></a>`; }).join('');
 
     $('#occ-track').innerHTML = list.map(o => `<a class="occ" href="#${o.id}" data-id="${o.id}">${esc(o.name)}<small data-c>${o.items.length}</small></a>`).join('');
@@ -147,7 +156,7 @@
     $('#sections').innerHTML = list.map(o => {
       const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p'), hasMore = pics.length > o.best.length;
       return `<section class="occasion" id="${o.id}" aria-labelledby="h-${o.id}">
-        <div class="banner"><div class="banner-in"><span class="bg${cv.ph ? ' ph' : ''}" style="${bgOf(cv, 1920)}"></span>
+        <div class="banner"><div class="banner-in${art?.occ?.[o.id] ? ' art' : ''}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `--bd:url('${artUrl(art.occ[o.id].banner)}');--bm:url('${artUrl(art.occ[o.id].bannerM)}')` : bgOf(cv, 1920)}"></span>
           <div class="banner-t"><h2 id="h-${o.id}">${esc(o.name)}</h2><p>${esc(o.line || '')}</p>
           <div class="banner-btns">${pics.length ? `<button class="btn glass" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Slideshow</button><button class="btn glass" type="button" data-dl-occ="${o.id}"><svg><use href="#i-down"/></svg>Download</button>` : ''}</div></div></div></div>
         <div class="chapter-body">
@@ -164,7 +173,8 @@
     $('#people').classList.toggle('few', people.length <= 3);
     $('#people').insertAdjacentHTML('beforeend', people.map((p, k) => {
       let st = '';
-      if (p.ph) st = phStyle(p.ph);
+      if (p.art) st = `background-image:url('${artUrl(p.art)}')`;
+      else if (p.ph) st = phStyle(p.ph);
       else {
         const [i, x, y, w, h] = p.rep, it = items[i], W = it.w, H = it.h;
         const side = Math.min(Math.max(w * W, h * H) * 1.8, W, H), cx = (x + w / 2) * W, cy = (y + h / 2) * H;

@@ -151,8 +151,16 @@ if (coupleIt) {
         }
       }
       const glow = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="g" cx=".5" cy=".42" r=".42"><stop offset="0" stop-color="#e2c47c" stop-opacity=".38"/><stop offset="1" stop-color="#e2c47c" stop-opacity="0"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#g)"/></svg>`);
-      const cutImg = await sharp(cut).resize({ height: Math.round(CH * (sides ? .97 : .74)), width: Math.round(CW * (sides ? .6 : .98)), fit: 'inside' }).toBuffer(), cm = await sharp(cutImg).metadata(), ch = cm.height;
-      layers.push({ input: glow }, { input: cutImg, left: Math.round((CW - cm.width) / 2), top: CH - ch });
+      let cutImg, top;
+      if (sides) { cutImg = await sharp(cut).resize({ height: Math.round(CH * .97), width: Math.round(CW * .6), fit: 'inside' }).toBuffer(); top = CH - (await sharp(cutImg).metadata()).height; }
+      else {
+        // Phone: the couple fills the frame from the top third, cropped below the knees like an album page.
+        const big = await sharp(cut).resize({ width: Math.round(CW * 1.12) }).toBuffer(), bm = await sharp(big).metadata();
+        top = Math.round(CH * .14);
+        cutImg = await sharp(big).extract({ left: Math.round((bm.width - CW) / 2), top: 0, width: CW, height: Math.min(bm.height, CH - top) }).toBuffer();
+      }
+      const cm = await sharp(cutImg).metadata();
+      layers.push({ input: glow }, { input: cutImg, left: Math.round((CW - cm.width) / 2), top });
       layers.push({ input: vignette(CW, CH, .5) });
       await save(sharp(back).composite(layers), name, 88);
     }
