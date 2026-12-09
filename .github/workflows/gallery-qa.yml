@@ -1,0 +1,21 @@
+name: Gallery QA
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: false
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: tools/gallery
+        run: |
+          npm install --no-audit --no-fund >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          URL='${{ inputs.url }}' node qa.mjs
