@@ -85,7 +85,17 @@ const sec = t => t ? Date.parse(t + 'Z') / 1000 : 0;
 function best(list, n) {
   const sc = it => (it.q || 1) * (1 + (it.fs || 0) * 4) * (it.gf && it.bf ? 3 : it.gf || it.bf ? 2 : 1) * (it.fc >= 1 && it.fc <= 6 ? 1 : 0.5) * (it.w * it.h >= 6e6 ? 1.2 : 0.8);
   const out = [];
-  for (const it of [...list].sort((a, b) => sc(b) - sc(a))) { if (out.length >= n) break; if (out.some(o => Math.abs(sec(o.t) - sec(it.t)) < 120 && o.t && it.t)) continue; out.push(it); }
+  const num = it => +((it.n.match(/(\d{3,})/) || [])[1] || -1e9);
+  const kind = it => it.gf && it.bf ? 'both' : it.gf ? 'g' : it.bf ? 'b' : 'o';
+  const near = (o, it) => (o.t && it.t && Math.abs(sec(o.t) - sec(it.t)) < 300) || Math.abs(num(o) - num(it)) < 12;
+  for (const it of [...list].sort((a, b) => sc(b) - sc(a))) {
+    if (out.length >= n) break;
+    if (out.some(o => near(o, it))) continue;
+    if (kind(it) !== 'both' && out.some(o => kind(o) === kind(it))) continue; // no repeated solo shots of one person
+    out.push(it);
+  }
+  for (const it of [...list].sort((a, b) => sc(b) - sc(a))) { if (out.length >= n) break; if (!out.includes(it) && !out.some(o => near(o, it))) out.push(it); }
+  out.sort((a, b) => (kind(b) === 'both') - (kind(a) === 'both') || ((b.gf || b.bf) ? 1 : 0) - ((a.gf || a.bf) ? 1 : 0));
   return out;
 }
 
@@ -136,12 +146,12 @@ if (coupleIt) {
         for (const [it, x, fl, fr] of [[leftIt, 0, false, true], [rightIt, CW - sw, true, false]]) {
           const bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
           const img = await faceCrop(it, bx, sw, CH, { focusY: .34, fill: .5 });
-          const m = await masked(img.modulate({ brightness: .78 }), sw, CH, fl, fr);
-          layers.push({ input: await sharp(m).ensureAlpha(.62).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".62"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
+          const m = await masked(img.modulate({ brightness: .62, saturation: .85 }).blur(1.2), sw, CH, fl, fr);
+          layers.push({ input: await sharp(m).ensureAlpha(.62).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".5"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
         }
       }
       const glow = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="g" cx=".5" cy=".42" r=".42"><stop offset="0" stop-color="#e2c47c" stop-opacity=".38"/><stop offset="1" stop-color="#e2c47c" stop-opacity="0"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#g)"/></svg>`);
-      const ch = Math.round(CH * (sides ? .97 : .78)), cutImg = await sharp(cut).resize({ height: ch }).toBuffer(), cm = await sharp(cutImg).metadata();
+      const cutImg = await sharp(cut).resize({ height: Math.round(CH * (sides ? .97 : .74)), width: Math.round(CW * (sides ? .6 : .98)), fit: 'inside' }).toBuffer(), cm = await sharp(cutImg).metadata(), ch = cm.height;
       layers.push({ input: glow }, { input: cutImg, left: Math.round((CW - cm.width) / 2), top: CH - ch + (sides ? 0 : -Math.round(CH * .12)) });
       layers.push({ input: vignette(CW, CH, .5) });
       await save(sharp(back).composite(layers), name, 88);
