@@ -5,7 +5,6 @@ window.GALLERY = {
   place: "Bharatpur",
   cover: "1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp",   // Drive file id of the cover photo
   artLive: true,
-  coverArt: false,      // cover = the real couple photo (no cut-out collage)        // designed cover, banners and faces on the live album
   art: { both: "IMG_1341.JPG", occ: { haldi: ["NTEF6341.jpg", "IMG_0075.JPG"], bhaat: ["IMG_0455.JPG", "BVID5003.jpg"], lagan: ["IMG_0552.JPG", "IMG_0495.JPG"], wedding: ["IMG_1341.JPG", "IMG_1345.JPG"], sangeet: ["IMG_1592.JPG", "IMG_1597.JPG"], anniversary: ["KBXT4132.JPG", "KGUP9874.JPG"] } }, // default banner, card (owner picks on photos/choose override)
   faces: { groom: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 1], bride: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 0] },   // reference photo + face number for the couple
   skip: [],             // time windows kept out of the album, e.g. [["2026-12-01T05:00", "2026-12-02T05:00"]]
