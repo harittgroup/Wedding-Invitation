@@ -323,15 +323,15 @@
     return `<div class="pic" style="--r:${it.r}"><img class="lo" src="${img(it.id, 640)}" alt=""><img class="hi" src="${big(it.id)}" alt="Photo from ${esc(it.occ.name)}" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 1920)}'}"></div>`;
   }
   const syncFavBtn = () => { const it = list[idx], b = $('#v-fav'); b.hidden = it.k === 'v'; b.setAttribute('aria-pressed', favs.has(it.id)); b.querySelector('span').textContent = favs.has(it.id) ? 'Saved' : 'Favourite'; };
-  function show(fade) {
+  function show(fade, dir) {
     const it = list[idx];
     const old = stage.querySelector('.v-slide:not(.out)');
-    const s = document.createElement('div'); s.className = 'v-slide' + (fade ? ' out' : ''); s.innerHTML = '<span class="v-spin"></span>' + slideHTML(it);
+    const s = document.createElement('div'); s.className = 'v-slide' + (fade ? ' out' : '') + (dir ? (dir > 0 ? ' from-r' : ' from-l') : ''); s.innerHTML = '<span class="v-spin"></span>' + slideHTML(it);
     stage.append(s);
-    const done = () => { s.classList.remove('out'); if (old) { old.classList.add('out'); setTimeout(() => old.remove(), 700); } };
+    const done = () => { s.classList.remove('out', 'from-r', 'from-l'); if (old) { old.style.transition = ''; old.style.transform = ''; old.style.opacity = ''; old.classList.add('out'); if (dir) old.classList.add(dir > 0 ? 'to-l' : 'to-r'); old.querySelector('video')?.pause(); setTimeout(() => old.remove(), 700); } };
     const im = s.querySelector('img.lo');
-    if (fade && im && !im.complete) { im.onload = done; im.addEventListener('error', done, { once: true }); } else requestAnimationFrame(done);
-    if (!fade && old) old.remove();
+    if (fade && im && !im.complete) { im.onload = done; im.addEventListener('error', done, { once: true }); } else requestAnimationFrame(() => requestAnimationFrame(done));
+    if (!fade && !dir && old) old.remove();
     $('#v-meta').innerHTML = `<b>${esc(it.occ.name)}</b>${idx + 1} of ${list.length}`;
     $('#v-dl').href = it.ph ? '#' : dlUrl(it);
     $('#v-dl span').textContent = it.k === 'v' ? 'Download video' : 'Download';
@@ -340,7 +340,7 @@
     const nx = list[idx + 1]; if (nx && !nx.ph && nx.k === 'p') new Image().src = big(nx.id);
     if (!mock) history.replaceState(null, '', `#p=${it.id}`);
   }
-  const go = (d, fade) => { const n = idx + d; if (n < 0 || n >= list.length) { if (playing) stop(); return false; } idx = n; show(fade); return true; };
+  const go = (d, fade) => { const n = idx + d; if (n < 0 || n >= list.length) { if (playing) stop(); return false; } idx = n; show(fade, fade ? 0 : d); return true; };
   function open(it, from) {
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
     V.hidden = false; lock(); stage.innerHTML = ''; show(false); $('[data-v-close]').focus({ preventScroll: true });
@@ -527,10 +527,21 @@
     };
     V.addEventListener('pointermove', hideChrome);
     let sx = null, sy0 = null;
-    stage.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy0 = e.touches[0].clientY; }, { passive: true });
+    // The photo follows the finger, then glides away while the next one slides in.
+    let drag = null;
+    stage.addEventListener('touchstart', e => { if (e.touches.length > 1) { sx = null; return; } sx = e.touches[0].clientX; sy0 = e.touches[0].clientY; drag = stage.querySelector('.v-slide:not(.out)'); }, { passive: true });
+    stage.addEventListener('touchmove', e => {
+      if (sx === null || !drag || e.touches.length > 1) return; const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy0;
+      if (Math.abs(dx) < Math.abs(dy)) return;
+      const edge = (dx > 0 && idx === 0) || (dx < 0 && idx === list.length - 1), m = edge ? dx / 4 : dx;
+      drag.style.transition = 'none'; drag.style.transform = `translateX(${m}px) scale(${1 - Math.min(Math.abs(m), 300) / 3000})`; drag.style.opacity = 1 - Math.min(Math.abs(m), 400) / 900;
+    }, { passive: true });
+    const snap = () => { if (drag) { drag.style.transition = ''; drag.style.transform = ''; drag.style.opacity = ''; } };
     stage.addEventListener('touchend', e => {
       if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy0; sx = null;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { stop(); go(dx < 0 ? 1 : -1); }
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { stop(); if (!go(dx < 0 ? 1 : -1)) snap(); drag = null; return; }
+      snap(); drag = null;
+      if (false) {}
       else if (dy > 90) close();
       else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else V.classList.toggle('chrome-off'); }
     });

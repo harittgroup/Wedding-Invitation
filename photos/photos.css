@@ -429,3 +429,15 @@ main{padding-bottom:20px}
 .fav{width:28px;height:28px;top:6px;right:6px;background:#1a0a0d4d}
 .fav svg{width:14px;height:14px}
 }
+/* viewer: directional slide */
+.v-slide{transition:opacity .5s ease,transform .55s cubic-bezier(.22,.8,.24,1);will-change:transform,opacity}
+.v-slide.out{transform:scale(1.015)}
+.v-slide.from-r{opacity:0;transform:translateX(18%) scale(.96)}
+.v-slide.from-l{opacity:0;transform:translateX(-18%) scale(.96)}
+.v-slide.out.to-l{transform:translateX(-22%) scale(.96)}
+.v-slide.out.to-r{transform:translateX(22%) scale(.96)}
+.v-nav{border-radius:50%;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px #e2c47c40;transition:opacity .5s,background .3s,transform .3s}
+.v-nav:not(:disabled):hover{background:#e2c47c2e}
+.v-nav:not(:disabled):active{transform:translateY(-50%) scale(.92)}
+@media (max-width:700px){.v-nav{display:grid;place-items:center;width:40px;height:40px;background:#0e050799}.v-nav.prev{left:8px}.v-nav.next{right:8px}.v-nav:disabled{opacity:0;pointer-events:none}}
+@media (prefers-reduced-motion:reduce){.v-slide.from-r,.v-slide.from-l,.v-slide.out.to-l,.v-slide.out.to-r{transform:none}}
