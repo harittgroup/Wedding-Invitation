@@ -32,6 +32,8 @@ jobs:
           mkdir _site
           cp index.html style.css app.js pdf-lib.min.js pdf-lib-LICENSE.txt first-page.png invitation.pdf .nojekyll _site/
           cp -R fonts _site/fonts
+          cp -R art _site/art
+          cp -R photos _site/photos
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:

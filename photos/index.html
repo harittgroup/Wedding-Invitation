@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pulkit &amp; Varsha · Wedding Photos</title>
+<meta name="description" content="Wedding photos of Pulkit &amp; Varsha, 2 December 2026. Haldi, Mehndi, Sangeet, Lagan and Wedding.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f8edd6">
+<link rel="preload" href="../fonts/tiro-devanagari-hindi-devanagari-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="photos.css?v=1">
+<script defer src="data.js?v=1"></script>
+<script defer src="photos.js?v=1"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10.5" r="3"/><path d="M7.5 17.5c1-1.9 2.6-2.8 4.5-2.8s3.5.9 4.5 2.8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M6 12v6a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-l" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M20 15.5l-4.5-4.5L6 20"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+</svg>
+
+<header class="hero">
+  <img class="floral tl" src="../art/floral-tl.png" alt="" width="210" height="600">
+  <img class="floral br" src="../art/floral-br.png" alt="" width="442" height="552">
+  <div class="hero-inner">
+    <div class="hero-text">
+      <img class="mono" src="../art/monogram-pv.png" alt="" width="340" height="380">
+      <h1>पुलकित <span>संग</span> वर्षा</h1>
+      <p class="names">Pulkit &amp; Varsha <i></i> 2 December 2026</p>
+      <p class="lead">Haldi se vidaai tak, saari yaadein ek jagah.</p>
+      <div class="actions">
+        <button class="btn primary" type="button" data-find><svg><use href="#i-face"/></svg>Find my photos</button>
+        <a class="btn ghost" id="dl-all" href="#" target="_blank" rel="noopener"><svg><use href="#i-down"/></svg>Download all</a>
+      </div>
+      <p class="total" id="total"></p>
+    </div>
+    <figure class="cover">
+      <div class="cover-frame"><div class="ph cover-ph" id="cover"></div></div>
+    </figure>
+  </div>
+</header>
+
+<nav class="occ-nav" id="occ-nav" aria-label="Occasions"><div class="occ-track" id="occ-track"></div></nav>
+
+<div class="found" id="found" hidden>
+  <div class="found-inner">
+    <div class="found-who"><span class="found-face" id="found-face"></span><p><b id="found-count"></b><span id="found-split"></span></p></div>
+    <button class="btn small ghost" type="button" id="found-clear"><svg><use href="#i-x"/></svg>Show all photos</button>
+  </div>
+</div>
+
+<main id="sections"></main>
+
+<footer>
+  <span>पुलकित <i>♥</i> वर्षा</span>
+  <span>Photos are for family and friends. Please ask before posting publicly.</span>
+</footer>
+
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <button class="icon-btn sheet-x" type="button" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    <div class="step" data-step="ask">
+      <div class="scan-ring"><svg><use href="#i-face"/></svg></div>
+      <h2 id="sheet-title">Find your photos</h2>
+      <p>Ek selfie lo. Hum saari photos mein aapka chehra dhoondh kar sirf aapki photos dikha denge.</p>
+      <div class="sheet-actions">
+        <label class="btn primary"><svg><use href="#i-cam"/></svg>Take a selfie<input type="file" accept="image/*" capture="user" data-pick></label>
+        <label class="btn ghost"><svg><use href="#i-img"/></svg>Choose a photo<input type="file" accept="image/*" data-pick></label>
+      </div>
+      <p class="privacy"><svg><use href="#i-lock"/></svg>Your selfie never leaves your phone.</p>
+    </div>
+    <div class="step" data-step="scan" hidden>
+      <div class="scan-ring busy"><img id="selfie" alt="Your selfie"></div>
+      <h2>Looking for you</h2>
+      <p class="scan-note" id="scan-note">Checking photos…</p>
+      <div class="bar"><i id="scan-bar"></i></div>
+    </div>
+    <div class="step" data-step="none" hidden>
+      <div class="scan-ring"><svg><use href="#i-face"/></svg></div>
+      <h2>No face found</h2>
+      <p>Is photo mein chehra saaf nahi dikha. Achhi roshni mein, seedha camera ki taraf dekh kar dobara selfie lo.</p>
+      <div class="sheet-actions"><button class="btn primary" type="button" data-retry>Try again</button></div>
+    </div>
+  </section>
+</div>
+
+<div class="lightbox" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <div class="lb-top">
+    <p class="lb-meta" id="lb-meta"></p>
+    <div class="lb-tools">
+      <a class="icon-btn" id="lb-dl" href="#" download aria-label="Download photo"><svg><use href="#i-down"/></svg></a>
+      <button class="icon-btn" type="button" id="lb-share" aria-label="Share photo"><svg><use href="#i-share"/></svg></button>
+      <button class="icon-btn" type="button" data-lb-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+  <div class="lb-stage" id="lb-stage"><div class="lb-img" id="lb-img"></div></div>
+  <button class="icon-btn lb-nav prev" type="button" id="lb-prev" aria-label="Previous photo"><svg><use href="#i-l"/></svg></button>
+  <button class="icon-btn lb-nav next" type="button" id="lb-next" aria-label="Next photo"><svg><use href="#i-r"/></svg></button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
