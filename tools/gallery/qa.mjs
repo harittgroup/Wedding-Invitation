@@ -11,7 +11,7 @@ for (const [name, opts] of [['d', { viewport: { width: 1440, height: 900 } }], [
   await p.goto('http://localhost:8765/photos/preview.html', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000);
   for (const tab of ['photos', 'videos']) {
     await p.evaluate(([i, t]) => { const s = document.getElementById(i); s.querySelector(`.seg [data-tab="${t}"]`)?.click(); s.scrollIntoView(); }, [ID, tab]);
-    await p.waitForTimeout(4000); await p.evaluate(i => document.getElementById(i).scrollIntoView(), ID); await p.waitForTimeout(5000);
+    await p.waitForTimeout(3000); for (let k = 0; k < 4; k++) { await p.evaluate(([i, k]) => scrollTo(0, document.getElementById(i).getBoundingClientRect().top + scrollY + k * innerHeight * .8), [ID, k]); await p.waitForTimeout(2500); } await p.evaluate(i => document.getElementById(i).scrollIntoView(), ID); await p.waitForTimeout(3000);
     const y = await p.evaluate(i => document.getElementById(i).getBoundingClientRect().top + scrollY, ID), W = opts.viewport?.width || 390;
     out.push(await p.screenshot({ type: 'jpeg', quality: 82, fullPage: true, clip: { x: 0, y, width: W, height: name === 'd' ? 1500 : 1700 } }));
   }
