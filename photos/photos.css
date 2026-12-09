@@ -81,7 +81,7 @@ h1 em{font-style:italic;font-weight:600;color:var(--gold-l);font-size:.8em}
 
 /* Celebrations (chapter cards) */
 .celebrations{padding:clamp(56px,8vw,96px) 0 clamp(48px,6vw,80px)}
-.chapters{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;max-width:1240px;margin:auto;padding:0 var(--pad)}
+.chapters{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:16px;max-width:1240px;margin:auto;padding:0 var(--pad)}
 .chapter{position:relative;aspect-ratio:3/4.3;border-radius:6px;overflow:hidden;text-decoration:none;color:#fff7e6;background:var(--deep);box-shadow:0 24px 40px -26px #4a0f1c99;isolation:isolate}
 .chapter .bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform 1.2s var(--ease)}
 .chapter::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 40%,#1a0a0dd9)}

@@ -5,7 +5,9 @@ on:
     inputs:
       folder:
         description: Google Drive folder link (shared as Anyone with the link)
-        required: true
+        required: false
+  schedule:
+    - cron: "17 */3 * * *"   # every 3 hours: new photos in the Drive folder appear on their own
 
 permissions:
   contents: write
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   index:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
@@ -29,8 +31,13 @@ jobs:
       - name: Read photos and videos from Drive
         working-directory: tools/gallery
         env:
-          FOLDER: ${{ inputs.folder }}
-        run: node index.mjs "$FOLDER" ../../photos
+          FOLDER: ${{ inputs.folder || '1ZrsnhHCAJP08FcOdIJYV5F7tlgDmsSTc' }}
+          CHECKPOINT: "1"
+          BUDGET_MIN: "290"
+        run: |
+          git config --global user.name "HV Verse"
+          git config --global user.email "noreply@thehvverse.com"
+          node --max-old-space-size=4096 index.mjs "$FOLDER" ../../photos
       - name: Make the WhatsApp preview image
         working-directory: tools/gallery
         run: |
@@ -48,4 +55,5 @@ jobs:
           git config user.email "noreply@thehvverse.com"
           git add photos/index.json photos/faces.json; [ -f photos/og.jpg ] && git add photos/og.jpg
           git diff --cached --quiet || git commit -m "Update wedding photo index"
+          git pull --rebase -q || true
           git push

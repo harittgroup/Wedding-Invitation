@@ -11,7 +11,7 @@
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dur = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  const fileName = it => `Pulkit-Varsha-${it.occ.name.replace(/\W+/g, '')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
+  const fileName = it => `Pulkit-Varsha-${it.occ.name.replace(/\W+/g, '-')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
   const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}`;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -30,7 +30,7 @@
     } catch { mock = true; makeMock(); }
     items.forEach(it => {
       const o = occs.find(o => it.t && o.from && it.t >= o.from && it.t <= o.to)
-        || occs.find(o => it.f && it.f.toLowerCase().includes(o.name.toLowerCase())) || more();
+        || occs.find(o => it.f && o.name.toLowerCase().split(/\s*&\s*|\s+/).some(w => w.length > 3 && it.f.toLowerCase().includes(w))) || more();
       o.items.push(it); it.occ = o;
     });
     occs.forEach(o => o.best = pickBest(o));
@@ -56,7 +56,7 @@
   }
 
   function makeMock() {
-    const counts = { haldi: [46, 4], mehndi: [38, 3], sangeet: [52, 6], lagan: [29, 2], wedding: [74, 5] };
+    const counts = { haldi: [64, 5], lagan: [29, 2], wedding: [74, 5], sangeet: [52, 6] };
     occs.forEach(o => {
       const [np, nv] = counts[o.id] || [10, 1];
       for (let k = 0; k < np + nv; k++) {
@@ -291,10 +291,11 @@
     }
     // Fallback: build the zip in memory, in parts so phones don't run out of memory.
     const { downloadZip } = await import('./vendor/client-zip.js');
+    const { brand } = await import('./brand.js');
     const parts = []; for (let i = 0; i < files.length; i += 60) parts.push(files.slice(i, i + 60));
     let done = 0;
     for (const [pi, part] of parts.entries()) {
-      async function* gen() { for (const f of part) { const r = await fetch(f.url).catch(() => null); done++; $('#dl-progress').textContent = `Added ${done} of ${files.length} photos`; $('#dl-bar').style.width = (done / files.length * 100) + '%'; if (r?.ok) yield { name: f.name, input: r }; } }
+      async function* gen() { for (const f of part) { const r = await fetch(f.url).catch(() => null); done++; $('#dl-progress').textContent = `Added ${done} of ${files.length} photos`; $('#dl-bar').style.width = (done / files.length * 100) + '%'; if (r?.ok) yield { name: f.name.replace(/\.\w+$/, '.jpg'), input: await brand(await r.blob()) }; } }
       const blob = await downloadZip(gen()).blob();
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = parts.length > 1 ? name.replace('.zip', `-part-${pi + 1}.zip`) : name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
@@ -393,9 +394,20 @@
     $('[data-v-close]').onclick = close;
     $('#v-play').onclick = () => playing ? stop() : play();
     $('#v-fav').onclick = () => toggleFav(list[idx]);
-    $('#v-dl').onclick = e => { if (list[idx].ph) { e.preventDefault(); toast('Downloads start working once the real photos are in'); } };
+    const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
+    $('#v-dl').onclick = async e => {
+      const it = list[idx];
+      if (it.ph) { e.preventDefault(); return toast('Downloads start working once the real photos are in'); }
+      if (it.k === 'v') return;
+      e.preventDefault();
+      try { const f = await branded(it); const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); toast('Saved to your Downloads'); }
+      catch { location.href = dlUrl(it); }
+    };
     $('#v-share').onclick = async () => {
       const it = list[idx], url = `${location.origin}${location.pathname}${it.ph ? '' : '#p=' + it.id}`, text = `${G.couple} · ${it.occ.name}`;
+      if (!it.ph && it.k === 'p' && navigator.canShare) {
+        try { const f = await branded(it); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: text, text: `${text} · ${url}` }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+      }
       if (navigator.share) { try { await navigator.share({ title: text, url }); } catch {} }
       else window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`, '_blank', 'noopener');
     };

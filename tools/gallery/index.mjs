@@ -5,6 +5,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { createWriteStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import sharp from 'sharp';
 import exifr from 'exifr';
 import * as tf from '@tensorflow/tfjs-node';
@@ -16,6 +19,9 @@ const FOLDER = (process.argv[2] || process.env.FOLDER || '').match(/[-\w]{20,}/)
 if (!FOLDER) throw new Error('Pass the Drive folder link or id');
 const SHEETS = path.resolve(process.env.SHEETS || 'sheets');
 const IST = 330 * 60e3;
+const BUDGET = +(process.env.BUDGET_MIN || 300) * 60e3, T0 = Date.now();   // stop new work in time; next run continues
+const EVERY = 120;                                                        // save + push progress every N new files
+sharp.cache(false); sharp.concurrency(2);
 
 const get = async (url, tries = 4) => {
   for (let i = 0; ; i++) {
@@ -43,7 +49,7 @@ const kindOf = n => /\.(jpe?g|png|webp|heic|heif)$/i.test(n) ? 'p' : /\.(mov|mp4
 const download = async (id, file) => {
   const r = await get(`https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`);
   if ((r.headers.get('content-type') || '').includes('text/html')) throw new Error(`not public or blocked: ${id}`);
-  await fs.writeFile(file, Buffer.from(await r.arrayBuffer()));
+  await pipeline(Readable.fromWeb(r.body), createWriteStream(file));
 };
 const exifTime = s => s ? String(s).replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3').replace(' ', 'T').slice(0, 19) : null;
 const toIST = d => new Date(new Date(d).getTime() + IST).toISOString().slice(0, 19);
@@ -65,13 +71,12 @@ async function main() {
   const files = (await list(FOLDER)).filter(f => kindOf(f.name));
   console.log(`Found ${files.length} media files`);
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'gal-'));
-  const items = [], byId = {}, thumbs = {};
+  const got = [], byId = {}, thumbs = {};
 
-  for (const [n, f] of files.entries()) {
-    const k = kindOf(f.name);
-    const old = cache.get(f.id);
-    if (old && (k === 'v' || prevFaces.byId[f.id])) { items.push(old); if (prevFaces.byId[f.id]) byId[f.id] = prevFaces.byId[f.id]; continue; }
-    const file = path.join(tmp, f.id);
+  let lock = Promise.resolve();
+  const serial = fn => { const p = lock.then(fn); lock = p.catch(() => {}); return p; };   // one face scan at a time
+  async function one(f, n) {
+    const k = kindOf(f.name), file = path.join(tmp, f.id);
     try {
       await download(f.id, file);
       if (k === 'p') {
@@ -83,16 +88,21 @@ async function main() {
         const w = swap ? meta.height : meta.width, h = swap ? meta.width : meta.height;
         const small = await img.clone().resize(1280, 1280, { fit: 'inside' }).jpeg({ quality: 88 }).toBuffer();
         thumbs[f.id] = await sharp(small).resize(260, 260, { fit: 'cover' }).jpeg({ quality: 70 }).toBuffer();
-        const t = tf.node.decodeImage(small, 3);
-        const found = await faceapi.detectAllFaces(t, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors();
-        const [H, W] = t.shape; t.dispose();
-        byId[f.id] = found.filter(d => d.detection.box.height >= 44).map(d => {
-          const b = d.detection.box;
-          return [+(b.x / W).toFixed(4), +(b.y / H).toFixed(4), +(b.width / W).toFixed(4), +(b.height / H).toFixed(4), enc(d.descriptor)];
+        const fcs = await serial(async () => {
+          tf.engine().startScope();
+          try {
+            const t = tf.node.decodeImage(small, 3);
+            const found = await faceapi.detectAllFaces(t, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+            const [H, W] = t.shape;
+            return found.filter(d => d.detection.box.height >= 44).map(d => {
+              const b = d.detection.box;
+              return [+(b.x / W).toFixed(4), +(b.y / H).toFixed(4), +(b.width / W).toFixed(4), +(b.height / H).toFixed(4), enc(d.descriptor)];
+            });
+          } finally { tf.engine().endScope(); }
         });
+        byId[f.id] = fcs;
         const st = await sharp(small).stats();
-        const fcs = byId[f.id];
-        items.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: exifTime(ex?.DateTimeOriginal || ex?.CreateDate), w, h,
+        got.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: exifTime(ex?.DateTimeOriginal || ex?.CreateDate), w, h,
           b: buf.length, q: +st.sharpness.toFixed(2), fc: fcs.length, fs: fcs.length ? Math.max(...fcs.map(x => x[3])) : 0 });
       } else {
         const { stdout } = await run('ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', file]);
@@ -104,14 +114,35 @@ async function main() {
         const shot = path.join(tmp, f.id + '.jpg');
         await run('ffmpeg', ['-v', 'quiet', '-ss', '1', '-i', file, '-frames:v', '1', '-vf', 'scale=260:260:force_original_aspect_ratio=increase,crop=260:260', shot]).catch(() => {});
         thumbs[f.id] = await fs.readFile(shot).catch(() => null);
-        items.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: apple ? apple.slice(0, 19) : tags.creation_time ? toIST(tags.creation_time) : null, w, h, d: Math.round(+p.format.duration || 0) });
+        await fs.rm(shot, { force: true });
+        got.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: apple ? apple.slice(0, 19) : tags.creation_time ? toIST(tags.creation_time) : null, w, h, d: Math.round(+p.format.duration || 0) });
       }
-      console.log(`${n + 1}/${files.length} ${f.name} ok`);
+      console.log(`${n + 1}/${files.length} ${f.name} ok (${Math.round((Date.now() - T0) / 60e3)} min, ${Math.round(process.memoryUsage().rss / 2 ** 20)} MB)`);
     } catch (e) { console.warn(`${n + 1}/${files.length} ${f.name} skipped: ${e.message}`); }
     await fs.rm(file, { force: true });
   }
 
-  items.sort((a, b) => (a.t || '9').localeCompare(b.t || '9') || a.n.localeCompare(b.n));
+  const todo = [];
+  for (const [n, f] of files.entries()) {
+    const old = cache.get(f.id);
+    if (old && (old.k === 'v' || prevFaces.byId[f.id])) { got.push(old); if (prevFaces.byId[f.id]) byId[f.id] = prevFaces.byId[f.id]; }
+    else todo.push([f, n]);
+  }
+  console.log(`${files.length - todo.length} already done, ${todo.length} new`);
+  let done = 0, next = 0, stopped = false;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (next < todo.length) {
+      if (Date.now() - T0 > BUDGET) { stopped = true; return; }
+      const [f, n] = todo[next++];
+      await one(f, n);
+      if (++done % EVERY === 0) await serial(() => save(false));
+    }
+  }));
+  if (stopped) console.log(`Time budget reached: ${todo.length - done} files left for the next run`);
+  await save(true);
+
+  async function save(final) {
+  const items = [...got].sort((a, b) => (a.t || '9').localeCompare(b.t || '9') || a.n.localeCompare(b.n));
   const pos = new Map(items.map((it, i) => [it.id, i]));
 
   // Group faces into people (greedy centroid clustering).
@@ -136,6 +167,10 @@ async function main() {
   await fs.writeFile(path.join(ROOT, 'index.json'), JSON.stringify({ folder: FOLDER, generated: new Date().toISOString(), cover, items, people }));
   await fs.writeFile(path.join(ROOT, 'faces.json'), JSON.stringify({ byId }));
   console.log(`Wrote ${items.length} items, ${all.length} faces, ${people.length} people`);
+  if (!final) {
+    if (process.env.CHECKPOINT) await run('sh', ['-c', 'cd ../.. && git add photos/index.json photos/faces.json && (git diff --cached --quiet || git commit -qm "Update wedding photo index (progress)") && (git pull --rebase -q || true) && git push -q']).then(() => console.log('Progress saved')).catch(e => console.warn('Progress push failed', e.message));
+    return;
+  }
 
   // Review sheets (CI artifact only, not published): thumbs in time order with labels.
   await fs.mkdir(SHEETS, { recursive: true });
@@ -148,6 +183,7 @@ async function main() {
       return { input: await sharp(base).resize(260, 260).composite([{ input: label, gravity: 'south' }]).jpeg().toBuffer(), left: (j % 8) * 262, top: Math.floor(j / 8) * 262 };
     }));
     await sharp({ create: { width: 8 * 262, height: Math.ceil(chunk.length / 8) * 262, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 75 }).toFile(path.join(SHEETS, `sheet-${String(s).padStart(2, '0')}.jpg`));
+  }
   }
 }
 main().catch(e => { console.error(e); process.exit(1); });

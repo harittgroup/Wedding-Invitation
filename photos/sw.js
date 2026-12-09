@@ -1,5 +1,6 @@
 // Streams "download all" zips straight to disk. Photos come from media.haritt.com; nothing is stored.
 import { downloadZip } from './vendor/client-zip.js';
+import { brand } from './brand.js';
 const jobs = new Map();
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -18,7 +19,7 @@ self.addEventListener('fetch', e => {
       let r;
       for (let t = 0; t < 3; t++) { try { r = await fetch(f.url, { mode: 'cors' }); if (r.ok) break; } catch {} await new Promise(s => setTimeout(s, 1200 * (t + 1))); }
       n++; tell({ done: n, total: job.files.length });
-      if (r && r.ok) yield { name: f.name, input: r };
+      if (r && r.ok) yield { name: f.name.replace(/\.\w+$/, '.jpg'), input: await brand(await r.blob()) };
     }
     tell({ finished: true });
   }
