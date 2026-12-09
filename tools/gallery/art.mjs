@@ -239,6 +239,31 @@ async function bestFace(key, name, list, ref) {
   manifest.faces.push({ key, name, img: await save(img, `face-${key}.jpg`, 88), items: list.map(it => it.i) });
   console.log(`FACE ${key}: ${top.it.n} happy ${top.f.happy.toFixed(2)}`);
 }
+// ---------- PICK mode: rank photos by how good the couple look (straight, smiling, sharp), sheet to choose by eye ----------
+if (process.env.PICK) {
+  const tiles = [], names = [];
+  for (const oid of process.env.PICK.split(',')) {
+    const list = shown.filter(it => it.occ === oid && (it.gf || it.bf)).map(it => [((it.gf?.[3] || 0) + (it.bf?.[3] || 0)) * Math.sqrt(it.w * it.h), it]).sort((a, b) => b[0] - a[0]).slice(0, 50).map(x => x[1]);
+    const scored = [];
+    for (const it of list) {
+      const fs_ = await smiles(it).catch(() => []);
+      const g = it.gf && match(fs_, it.gf.slice(0, 4)), b = it.bf && match(fs_, it.bf.slice(0, 4));
+      const one = f => f ? f.happy * 1.0 + f.front * 1.4 + Math.min(f.box[3] * 5, 1) * .4 : -0.5;
+      const sc = (it.gf ? one(g) : 0) + (it.bf ? one(b) : 0) + (g && b ? 1.2 : 0) - fs_.length * .05;
+      scored.push([sc, it]);
+    }
+    scored.sort((a, b) => b[0] - a[0]);
+    for (const [sc, it] of scored.slice(0, 16)) {
+      const k = tiles.length; names.push(`${oid}:${k}:${it.h > it.w ? 'P' : 'L'}:${it.n}`);
+      const buf = await sharp(Buffer.from(await (await fetch(`https://lh3.googleusercontent.com/d/${it.id}=w500`)).arrayBuffer())).rotate().resize(300, 300, { fit: 'contain', background: '#fff' }).composite([{ input: Buffer.from(`<svg width="300" height="300"><rect width="70" height="30" fill="#000"/><text x="6" y="22" font-size="20" fill="#fff" font-family="sans-serif">${k} ${oid.slice(0, 3)}</text></svg>`) }]).jpeg().toBuffer();
+      tiles.push({ input: buf, left: (k % 8) * 304, top: Math.floor(k / 8) * 304 });
+    }
+  }
+  await sharp({ create: { width: 8 * 304, height: Math.ceil(tiles.length / 8) * 304, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 74 }).toFile(path.join(TMP, 'sheet.jpg'));
+  console.log('CANDS ' + names.join('|'));
+  console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64').match(/.{1,6000}/g).join('\n')); console.log('SHEET-END');
+  await new Promise(r => process.stdout.write('\n', r)); process.exit(0);
+}
 const [gn, bn] = (G.couple || '').split(/\s*&\s*/);
 const gSet = idx.couple.groom.items.map(i => items[i]), bSet = idx.couple.bride.items.map(i => items[i]);
 await bestFace('groom', gn, gSet, RG);
