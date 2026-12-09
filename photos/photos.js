@@ -165,7 +165,7 @@
       <a class="chapter" href="#${o.id}"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''}><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `background-image:url('${artUrl(art.occ[o.id].card)}')` : bgOf(cv, 640)}"></span>
       <span class="chapter-t"><b>${esc(o.name)}</b><small>${countLine(o)}</small></span></a>`; }).join('');
 
-    $('#occ-track').innerHTML = `<a class="occ days-link" href="#days" data-days>All photos<small>${items.filter(i => !i.hide).length}</small></a>` + list.map(o => `<a class="occ" href="#${o.id}" data-id="${o.id}"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''}>${esc(o.name)}<small data-c>${o.items.length}</small></a>`).join('');
+    $('#occ-track').innerHTML = '<span class="occ-ink" aria-hidden="true"></span>' + list.map(o => `<a class="occ" href="#${o.id}" data-id="${o.id}"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''}>${esc(o.name)}<small data-c>${o.items.length}</small></a>`).join('');
 
     $('#sections').innerHTML = list.map(o => {
       const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p'), hasMore = pics.length > o.best.length;
@@ -641,9 +641,12 @@
     addEventListener('hashchange', fromHash);
 
     const links = $$('.occ');
+    // One gold line under the current celebration that glides between names.
+    const inkTo = () => { const ink = $('.occ-ink'), on = $('.occ.on'); if (!ink) return; if (!on) { ink.style.opacity = 0; return; } ink.style.opacity = 1; ink.style.transform = `translateX(${on.offsetLeft + 14}px)`; ink.style.width = `${on.offsetWidth - 28}px`; ink.style.setProperty('--c', getComputedStyle(on).getPropertyValue('--acc') || ''); };
+    addEventListener('resize', inkTo);
     const io = new IntersectionObserver(es => es.forEach(e => {
       if (!e.isIntersecting) return;
-      links.forEach(l => { const on = l.dataset.id === e.target.id; l.classList.toggle('on', on); if (on) l.parentElement.scrollTo({ left: l.offsetLeft - 16, behavior: 'smooth' }); });
+      links.forEach(l => { const on = l.dataset.id === e.target.id; l.classList.toggle('on', on); if (on) { const tr = l.parentElement; tr.scrollTo({ left: l.offsetLeft - (tr.clientWidth - l.offsetWidth) / 2, behavior: 'smooth' }); } }); inkTo();
     }), { rootMargin: '-35% 0px -60% 0px' });
     $$('.occasion').forEach(s => { io.observe(s); lazyIO.observe(s); });
     const mark = $('.top-mark');
