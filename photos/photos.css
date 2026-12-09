@@ -593,3 +593,11 @@ main{padding-bottom:20px}
 .fy2-card{background:linear-gradient(155deg,#b4564d 0%,#943534 45%,#6f2226 100%);box-shadow:0 30px 60px -34px #6f2226b3}
 .fy2-stack span{box-shadow:0 0 0 3px #a3443f,0 6px 14px -6px #0008}
 .fy2-btn{color:#6f2226}
+
+/* One thing at a time: Photos / Videos / Best tabs, no mixed stacks */
+.occasion .vids-wrap .videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.occasion .vids-wrap .videos .tile{display:block}
+.seg button[hidden]{display:none}
+.chapter-body{padding-top:4px}
+.occasion .seg{margin:20px auto 18px}
+@media (max-width:700px){.occasion .vids-wrap .videos{grid-template-columns:repeat(3,1fr);gap:4px}.occasion .seg{margin:18px auto 14px}}

@@ -169,22 +169,21 @@
 
     $('#sections').innerHTML = list.map(o => {
       const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p'), hasMore = pics.length > o.best.length;
-      return `<section class="occasion" id="${o.id}" data-tab="all"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''} aria-labelledby="h-${o.id}">
+      return `<section class="occasion" id="${o.id}" data-tab="${pics.length ? 'photos' : 'videos'}"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''} aria-labelledby="h-${o.id}">
         <div class="banner"><div class="banner-in${art?.occ?.[o.id] ? ' art' : ''}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `--bd:url('${artUrl(art.occ[o.id].banner)}');--bm:url('${artUrl(art.occ[o.id].bannerM)}')` : bgOf(cv, 1920)}"></span>
           <div class="banner-t"><h2 id="h-${o.id}">${esc(o.name)}</h2><p>${esc(o.line || '')}</p>
           <div class="banner-btns">${pics.length ? `<button class="btn glass" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Slideshow</button><button class="btn glass" type="button" data-dl-occ="${o.id}"><svg><use href="#i-down"/></svg>Download</button>` : ''}</div></div></div></div>
         <div class="chapter-body">
           <div class="seg" role="tablist" aria-label="Show">
-            <button type="button" role="tab" data-tab="all" aria-selected="true">All<small>${o.items.length}</small></button>
-            ${pics.length ? `<button type="button" role="tab" data-tab="photos" aria-selected="false">Photos<small data-pc>${pics.length}</small></button>` : ''}
-            ${vids.length ? `<button type="button" role="tab" data-tab="videos" aria-selected="false">Videos<small data-vc>${vids.length}</small></button>` : ''}
+            ${pics.length ? `<button type="button" role="tab" data-tab="photos" aria-selected="true">Photos<small data-pc>${pics.length}</small></button>` : ''}
+            ${vids.length ? `<button type="button" role="tab" data-tab="videos" aria-selected="${!pics.length}">Videos<small data-vc>${vids.length}</small></button>` : ''}
             ${hasMore ? `<button type="button" role="tab" data-tab="best" aria-selected="false"><span class="lg">Best moments</span><span class="sm">Best</span><small>${o.best.length}</small></button>` : ''}
           </div>
-          ${vids.length ? `<div class="vids-wrap"><div class="sub vids"><h3>Videos</h3></div><div class="videos">${vids.map(tile).join('')}</div>${vids.length > 6 ? `<div class="see-all vids-more"><button class="btn line" type="button" data-tab-go="videos">See all ${vids.length} videos</button></div>` : ''}</div>` : ''}
+          ${vids.length ? `<div class="vids-wrap"><div class="videos">${vids.map(tile).join('')}</div></div>` : ''}
           ${pics.length ? `
           <div class="best-wrap"><div class="grid">${hasMore ? o.best.map(tile).join('') : ''}</div>
-            <div class="see-all"><button class="btn line" type="button" data-tab-go="all">See all ${pics.length} photos</button></div></div>
-          <div class="all-wrap" data-allwrap="${o.id}">${vids.length ? '<div class="sub pics"><h3>Photos</h3></div>' : ''}<div class="grid" data-grid="${o.id}"></div></div>` : ''}
+            <div class="see-all"><button class="btn line" type="button" data-tab-go="photos">See all ${pics.length} photos</button></div></div>
+          <div class="all-wrap" data-allwrap="${o.id}"><div class="grid" data-grid="${o.id}"></div></div>` : ''}
           <p class="occ-empty" hidden>No ${esc(o.name)} photos here.</p>
         </div></section>`;
     }).join('');
@@ -284,7 +283,7 @@
   let filtered = null, view = null, viewLabel = '';
   function showSet(set, kind, face) {
     view = kind; filtered = items.filter(it => set.has(it.i));
-    occs.forEach(o => { const g = expand(o.id); if (g && g.children.length < o.items.filter(i => i.k === 'p').length) { g.innerHTML = o.items.filter(i => i.k === 'p').map(tile).join(''); } }); $$('.occasion').forEach(s => setTab(s, 'all'));
+    occs.forEach(o => { const g = expand(o.id); if (g && g.children.length < o.items.filter(i => i.k === 'p').length) { g.innerHTML = o.items.filter(i => i.k === 'p').map(tile).join(''); } }); $$('.occasion').forEach(s => setTab(s, s.querySelector('[data-tab="photos"]') ? 'photos' : 'videos'));
     $$('.tile').forEach(t => t.classList.toggle('me', set.has(+t.dataset.i)));
     $('#sections').classList.add('filtering');
     occs.filter(o => o.items.length).forEach(o => {
@@ -294,6 +293,9 @@
       if (pc) pc.textContent = np; if (vc) vc.textContent = nv;
       sec.querySelectorAll('.sub').forEach(s => { if (s.classList.contains('vids')) s.hidden = !nv; });
       const aw = sec.querySelector('.all-wrap'); if (aw) aw.hidden = !np;
+      const tp = sec.querySelector('.seg [data-tab="photos"]'), tv = sec.querySelector('.seg [data-tab="videos"]'), tb = sec.querySelector('.seg [data-tab="best"]');
+      if (tp) tp.hidden = !np; if (tv) tv.hidden = !nv; if (tb) tb.hidden = true;
+      if (!np && nv) setTab(sec, 'videos');
       $(`.occ[data-id="${o.id}"] [data-c]`).textContent = n.length; $(`.occ[data-id="${o.id}"]`).hidden = !n.length;
     });
     const ff = $('#found-face');
@@ -314,6 +316,7 @@
       sec.hidden = false;
       sec.querySelectorAll('.sub').forEach(s => s.hidden = false);
       const aw = sec.querySelector('.all-wrap'); if (aw) aw.hidden = false;
+      sec.querySelectorAll('.seg [data-tab]').forEach(t => t.hidden = false);
       const pc = sec.querySelector('[data-pc]'), vc = sec.querySelector('[data-vc]');
       if (pc) pc.textContent = o.items.filter(i => i.k === 'p').length; if (vc) vc.textContent = o.items.filter(i => i.k === 'v').length;
       $(`.occ[data-id="${o.id}"] [data-c]`).textContent = o.items.length; $(`.occ[data-id="${o.id}"]`).hidden = false;

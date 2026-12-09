@@ -1,29 +1,24 @@
-// QA: screenshots of the preview page (desktop + phone), printed into the job log as one contact sheet.
+// Branch-only QA: serve this checkout locally and shoot one celebration (Photos tab + Videos tab).
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
-const U = process.env.URL || 'https://pulkitvarsha.haritt.com/photos/preview.html';
-const b = await chromium.launch(), shots = [], errs = [];
-const go = id => async p => { await p.evaluate(i => { const e = document.getElementById(i); e?.scrollIntoView(); }, id); await p.waitForTimeout(2500); await p.evaluate(i => document.getElementById(i)?.scrollIntoView(), id); };
-const steps = [
-  ['cover', async () => {}], ['find', go('find')], ['cel', go('celebrations')], ['haldi', go('haldi')], ['lagan', go('lagan')],
-  ['wedding', go('wedding')], ['anniv', go('anniversary')],
-  ['days', async p => { await p.evaluate(() => document.querySelector('[data-days]')?.click()); await p.waitForTimeout(2500); await p.evaluate(() => document.querySelectorAll('.day')[1]?.scrollIntoView()); }],
-  ['viewer', async p => { await p.evaluate(() => document.querySelectorAll('.day .tile')[3]?.click()); await p.waitForTimeout(3500); }],
-];
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const root = path.resolve('../..'), T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.onnx': 'application/octet-stream', '.bin': 'application/octet-stream' };
+const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(8765);
+const b = await chromium.launch(), out = [];
+const ID = process.env.URL || 'haldi';
 for (const [name, opts] of [['d', { viewport: { width: 1440, height: 900 } }], ['m', devices['iPhone 13']]]) {
   const ctx = await b.newContext(opts), p = await ctx.newPage();
-  p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
-  await p.goto(U + '?v=' + Date.now(), { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000);
-  for (const [n, fn] of steps) { await fn(p); await p.waitForTimeout(2200); shots.push({ name, buf: await p.screenshot({ type: 'jpeg', quality: 80 }) }); }
+  await p.goto('http://localhost:8765/photos/preview.html', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000);
+  for (const tab of ['photos', 'videos']) {
+    await p.evaluate(([i, t]) => { const s = document.getElementById(i); s.querySelector(`.seg [data-tab="${t}"]`)?.click(); s.scrollIntoView(); }, [ID, tab]);
+    await p.waitForTimeout(4000); await p.evaluate(i => document.getElementById(i).scrollIntoView(), ID); await p.waitForTimeout(5000);
+    const y = await p.evaluate(i => document.getElementById(i).getBoundingClientRect().top + scrollY, ID), W = opts.viewport?.width || 390;
+    out.push(await p.screenshot({ type: 'jpeg', quality: 82, fullPage: true, clip: { x: 0, y, width: W, height: name === 'd' ? 1500 : 1700 } }));
+  }
   await ctx.close();
 }
-await b.close();
-const tiles = []; let x = 0, y = 0;
-const D = shots.filter(s => s.name === 'd'), M = shots.filter(s => s.name === 'm');
-for (const [k, s] of D.entries()) tiles.push({ input: await sharp(s.buf).resize(720, 450).toBuffer(), left: (k % 3) * 724, top: Math.floor(k / 3) * 454 });
-const top = Math.ceil(D.length / 3) * 454;
-for (const [k, s] of M.entries()) tiles.push({ input: await sharp(s.buf).resize(234, 507).toBuffer(), left: k * 238, top });
-const sheet = await sharp({ create: { width: Math.max(3 * 724, M.length * 238), height: top + 511, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 72 }).toBuffer();
-console.log('ERRORS ' + JSON.stringify(errs));
+await b.close(); srv.close();
+const rs = await Promise.all(out.map(x => sharp(x).resize({ height: 1200 }).toBuffer({ resolveWithObject: true })));
+let x = 0; const comp = rs.map(r => { const c = { input: r.data, left: x, top: 0 }; x += r.info.width + 16; return c; });
+const sheet = await sharp({ create: { width: x, height: 1200, channels: 3, background: '#fff' } }).composite(comp).jpeg({ quality: 80 }).toBuffer();
 console.log('SHEET-BEGIN'); console.log(sheet.toString('base64').match(/.{1,6000}/g).join('\n')); console.log('SHEET-END');
-await new Promise(r => process.stdout.write('\n', r));
