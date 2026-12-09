@@ -47,7 +47,7 @@ body:not(.loading) .loader{opacity:0;visibility:hidden}
 
 /* Cover */
 .cover{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden;color:#fff7e6;background:var(--night)}
-.cover-media{position:absolute;inset:-2%;background-size:cover;background-position:center 30%;animation:drift 22s ease-out both}
+.cover-media{position:absolute;inset:-2%;background-size:cover;background-position:center 22%;animation:drift 22s ease-out both}
 .cover-media.ph{inset:-2%}
 .cover-media.film{animation:none;inset:0}
 .cover-media .frame{position:absolute;inset:-3%;background-size:cover;background-position:center 28%;opacity:0;transform:scale(1.06);transition:opacity 2.2s ease,transform 9s ease-out}
@@ -306,3 +306,5 @@ main{padding-bottom:20px}
 .found-face.heart{display:grid;place-items:center;background:var(--wine);color:var(--cream)}
 .found-face.heart svg{width:20px;height:20px;fill:currentColor}
 .found-inner .icon-btn{flex:none}
+.people.few{justify-content:center;-webkit-mask-image:none;mask-image:none}
+@media (max-width:440px){.people.few{gap:6px;padding-inline:10px}.people.few .person{width:76px}.people.few .ring{width:66px;height:66px}}

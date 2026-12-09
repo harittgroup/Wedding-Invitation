@@ -3,7 +3,7 @@ window.GALLERY = {
   couple: "Pulkit & Varsha",
   date: "2 December 2026",
   place: "Bharatpur",
-  cover: null,          // Drive file id of the cover photo
+  cover: "1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp",   // Drive file id of the cover photo
   faces: { groom: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 1], bride: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 0] },   // reference photo + face number for the couple
   skip: [],             // time windows kept out of the album, e.g. [["2026-12-01T05:00", "2026-12-02T05:00"]]
   occasions: [          // from/to are IST wall-clock times; photos are placed by when they were taken

@@ -134,7 +134,7 @@
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
     if (c.ph) { cov.classList.add('ph'); cov.setAttribute('style', phStyle({ ...c.ph, s: 45 })); ready(); }
-    else if (hero.length > 1) film(cov);
+    else if (hero.length > 1 && !G.cover) film(cov);
     else { const pre = new Image(); pre.onload = pre.onerror = ready; pre.src = big(c.id); cov.style.backgroundImage = `url("${pre.src}"),url("${direct(c.id, 1920)}")`; }
     setTimeout(ready, 2500);
 
@@ -161,6 +161,7 @@
         </div></section>`;
     }).join('');
 
+    $('#people').classList.toggle('few', people.length <= 3);
     $('#people').insertAdjacentHTML('beforeend', people.map((p, k) => {
       let st = '';
       if (p.ph) st = phStyle(p.ph);
