@@ -18,7 +18,7 @@
   const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}`;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  let items = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover, art = null;
+  let items = [], clusters = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover, art = null;
   const ARTON = window.GALLERY_ART_PREVIEW || G.artLive;
   const artUrl = f => `art/${f}?v=${art.v}`;
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
@@ -32,6 +32,7 @@
       if (!d.items?.length) throw 0;
       items = d.items.map((it, i) => ({ ...it, i, r: it.w && it.h ? +(it.w / it.h).toFixed(3) : 1.333 }));
       const [gn, bn] = (G.couple || '').split(/\s*&\s*/);
+      clusters = (d.people || []).map(c => new Set(c.items));
       people = d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
       hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
@@ -470,12 +471,23 @@
       const im = $('#selfie'); await im.decode();
       const me = await fa.detectSingleFace(im, new fa.SsdMobilenetv1Options({ minConfidence: .4 })).withFaceLandmarks().withFaceDescriptor();
       if (!me) return none("We couldn't see a face", 'Try again in good light, looking straight at the camera.');
+      // Front cameras can save a mirrored selfie; check the flipped face too.
+      const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+      const cx = cv.getContext('2d'); cx.translate(cv.width, 0); cx.scale(-1, 1); cx.drawImage(im, 0, 0);
+      const me2 = await fa.detectSingleFace(cv, new fa.SsdMobilenetv1Options({ minConfidence: .4 })).withFaceLandmarks().withFaceDescriptor().catch(() => null);
+      const probes = [me.descriptor, me2?.descriptor].filter(Boolean);
       note(`Checking ${items.length} photos…`, 80);
-      const pos = new Map(items.map(it => [it.id, it.i])), hit = new Set();
+      const pos = new Map(items.map(it => [it.id, it.i])), hit = new Set(), sure = new Set();
       for (const [id, fl] of Object.entries(fj.byId)) {
         if (!pos.has(id)) continue;
-        for (const f of fl) { const d = decode(f[4]); let s = 0; for (let k = 0; k < 128; k++) s += (d[k] - me.descriptor[k]) ** 2; if (Math.sqrt(s) < .5) { hit.add(pos.get(id)); break; } }
+        let best = 9; for (const f of fl) { const d = decode(f[4]); for (const q of probes) { let s = 0; for (let k = 0; k < 128; k++) s += (d[k] - q[k]) ** 2; best = Math.min(best, Math.sqrt(s)); } }
+        if (best < .53) hit.add(pos.get(id)); if (best < .46) sure.add(pos.get(id));
       }
+      // A selfie looks different from event photos, so direct matches find only part of someone's photos.
+      // The photos were already grouped by person; join the group that most of the surest matches belong to.
+      const seed = sure.size >= 3 ? sure : hit;
+      let bc = null, bn = 0; clusters.forEach(c => { let n = 0; seed.forEach(i => c.has(i) && n++); if (n > bn) { bn = n; bc = c; } });
+      if (bc && bn >= Math.max(3, seed.size * .3)) bc.forEach(i => { if (!items[i]?.hide) hit.add(i); });
       note('Done', 100);
       if (!hit.size) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
       closeSheet(); showSet(hit, 'me', faceStyle);
