@@ -326,7 +326,8 @@
 
   // ---------- Viewer ----------
   const V = $('#viewer'), stage = $('#v-stage');
-  let list = [], idx = 0, playing = false, playT = null, chromeT = null;
+  let list = [], idx = 0, playing = false, playT = null, chromeT = null, musicOn = localStorage.getItem('pv-music') !== '0';
+  const syncMusic = () => { const b = $('#v-music'); if (!b) return; b.hidden = !playing; b.setAttribute('aria-pressed', String(musicOn)); b.querySelector('span').textContent = musicOn ? 'Music on' : 'Music off'; };
   function slideHTML(it) {
     if (it.ph) return `<span class="ph" style="${phStyle(it.ph)};--r:${it.r}"></span>`;
     if (it.k === 'v') return vidSet.has(it.id)
@@ -363,13 +364,15 @@
     const pics = list.filter(i => i.k === 'p'); if (!pics.length) return;
     const cur = list[idx]; list = pics; idx = Math.max(0, pics.indexOf(cur)); if (cur.k !== 'p') show(false);
     playing = true; V.classList.add('playing'); $('#v-play span').textContent = 'Pause'; tick(); hideChrome();
+    if (musicOn) window.AlbumMusic?.start(); syncMusic();
   }
   function tick() {
     clearTimeout(playT); const bar = $('#v-progress i');
-    bar.style.transition = 'none'; bar.style.width = '0'; requestAnimationFrame(() => { bar.style.transition = 'width 4.5s linear'; bar.style.width = '100%'; });
-    playT = setTimeout(() => { if (go(1, true)) tick(); }, 4500);
+    bar.style.transition = 'none'; bar.style.width = '0'; requestAnimationFrame(() => { bar.style.transition = 'width 2.8s linear'; bar.style.width = '100%'; });
+    const nx = list[idx + 1]; if (nx) { const im = new Image(); im.src = big(nx.id); }
+    playT = setTimeout(() => { if (go(1, true)) tick(); }, 2800);
   }
-  function stop() { playing = false; clearTimeout(playT); clearTimeout(chromeT); V.classList.remove('playing', 'chrome-off'); $('#v-play span').textContent = 'Slideshow'; }
+  function stop() { window.AlbumMusic?.stop(); playing = false; syncMusic(); clearTimeout(playT); clearTimeout(chromeT); V.classList.remove('playing', 'chrome-off'); $('#v-play span').textContent = 'Slideshow'; }
   function hideChrome() { clearTimeout(chromeT); V.classList.remove('chrome-off'); if (playing) chromeT = setTimeout(() => V.classList.add('chrome-off'), 2500); }
 
   // ---------- Download all (zip on the device, or a link by email) ----------
@@ -551,7 +554,7 @@
       if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []); $$('#maybe-row .mb[aria-pressed="true"]').forEach(b => set.add(+b.dataset.mb)); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace); }
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
       const t = e.target.closest('.tile'); if (t) return open(items[+t.dataset.i]);
-      const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
+      const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = bursts((filtered || items).filter(i => i.occ === o && i.k === 'p')); if (src.length) { open(src[0], src); play(); } return; }
       const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
       const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
@@ -579,6 +582,7 @@
     $('#v-prev').onclick = () => { stop(); go(-1); }; $('#v-next').onclick = () => { stop(); go(1); };
     $('[data-v-close]').onclick = close;
     $('#v-play').onclick = () => playing ? stop() : play();
+    $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
     $('#v-dl').onclick = async e => {

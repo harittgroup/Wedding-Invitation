@@ -628,3 +628,5 @@ main{padding-bottom:20px}
 .vtabs{position:absolute;top:max(30px,calc(env(safe-area-inset-top) + 14px));left:50%;translate:-50% 0;z-index:6;display:flex;gap:2px;padding:5px;border-radius:999px;background:#1a0a0d8c;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #e2c47c44}
 .vtabs a{padding:9px 20px;border-radius:999px;text-decoration:none;font-weight:600;font-size:14px;color:#f1dcae}
 .vtabs a.on{background:linear-gradient(180deg,#f0d48e,#c99c46);color:#2a1408}
+
+#v-music[aria-pressed="false"]{opacity:.55}
