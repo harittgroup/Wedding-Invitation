@@ -550,14 +550,32 @@
       const me = await Arc.selfie(im);
       if (!me) return none("We couldn't see a face", 'Try again in good light, looking straight at the camera.');
       note(`Checking ${items.length} photos…`, 82);
-      const best = new Map();
+      // 1) score every face against the selfie
+      const sc = new Float32Array(D.n);
+      for (let j = 0; j < D.n; j++) {
+        let s = -1; for (const q of me.prints) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * q[k]; s = Math.max(s, d / D.norm[j]); }
+        sc[j] = s;
+      }
+      // 2) the surest matches form this person's average face; scoring against it finds the photos one selfie misses
+      //    (side angles, other light) and drops look-alikes. Offline check: clear gap between ~0.45 and ~0.55 for both Pulkit and Varsha.
+      let seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= .5) seeds.push(j);
+      if (seeds.length < 3) { seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= SURE) seeds.push(j); }
+      let cs = null;
+      if (seeds.length >= 3) {
+        const c = new Float32Array(512); for (const j of seeds) for (let k = 0, o = j * 512; k < 512; k++) c[k] += D.P[o + k] / D.norm[j];
+        let m = 0; for (let k = 0; k < 512; k++) m += c[k] * c[k]; m = Math.sqrt(m) || 1;
+        cs = new Float32Array(D.n); for (let j = 0; j < D.n; j++) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * c[k]; cs[j] = d / m / D.norm[j]; }
+      }
+      const best = new Map(), sure = new Set();
       for (let j = 0; j < D.n; j++) {
         const i = D.item[j]; if (i < 0 || items[i].hide) continue;
-        let s = -1; for (const q of me.prints) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * q[k]; s = Math.max(s, d / D.norm[j]); }
-        if (s > (best.get(i) ?? -1)) best.set(i, s);
+        const ok = cs ? (cs[j] >= .55 || (sc[j] >= SURE && cs[j] >= .45)) : sc[j] >= SURE;
+        const v = cs ? Math.max(cs[j], sc[j]) : sc[j];
+        if (ok) sure.add(i);
+        if (v > (best.get(i) ?? -1)) best.set(i, v);
       }
-      const hit = new Set(), maybe = [];
-      best.forEach((s, i) => { if (s >= SURE) hit.add(i); else if (s >= MAYBE) maybe.push([s, i]); });
+      const hit = new Set(sure), maybe = [];
+      best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .42 : MAYBE)) maybe.push([v, i]); });
       note('Done', 100);
       maybe.sort((a, b) => b[0] - a[0]);
       if (!hit.size && !maybe.length) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
@@ -580,7 +598,7 @@
   const zEl = () => stage.querySelector('.v-slide:not(.out) .pic');
   function zApply(anim) {
     const el = zEl(); if (!el) return; Z.el = el;
-    const r = el.getBoundingClientRect(), w = r.width / Z.z, h = r.height / Z.z, mx = Math.max(0, (w * Z.z - w) / 2), my = Math.max(0, (h * Z.z - h) / 2);
+    const w = el.offsetWidth, h = el.offsetHeight, mx = Math.max(0, (w * Z.z - w) / 2), my = Math.max(0, (h * Z.z - h) / 2);
     Z.x = Math.max(-mx, Math.min(mx, Z.x)); Z.y = Math.max(-my, Math.min(my, Z.y));
     el.style.transition = anim ? 'transform .3s cubic-bezier(.2,.7,.2,1)' : 'none';
     el.style.transform = Z.z > 1 ? `translate(${Z.x}px,${Z.y}px) scale(${Z.z})` : '';
@@ -704,11 +722,11 @@
     let pinch = null, pan = null, lastTap = 0, tapT = 0;
     const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     stage.addEventListener('touchstart', e => {
-      if (e.touches.length === 2 && zEl()) { e.preventDefault(); stop(); pinch = { d: dist(e.touches), z: Z.z, x: Z.x, y: Z.y, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2, cy: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; pan = null; }
+      if (e.touches.length === 2 && zEl()) { e.preventDefault(); stop(); { const r = zEl().getBoundingClientRect(), mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2, rx = r.left + r.width / 2, ry = r.top + r.height / 2; pinch = { d: dist(e.touches), z: Z.z, cx: rx - Z.x, cy: ry - Z.y, px: (mx - rx) / Z.z, py: (my - ry) / Z.z }; } pan = null; }
       else if (e.touches.length === 1 && Z.z > 1) pan = { x: e.touches[0].clientX - Z.x, y: e.touches[0].clientY - Z.y, sx: e.touches[0].clientX, sy: e.touches[0].clientY };
     }, { passive: false });
     stage.addEventListener('touchmove', e => {
-      if (pinch && e.touches.length === 2) { e.preventDefault(); const r = zEl().getBoundingClientRect(); Z.z = Math.max(1, Math.min(4, pinch.z * dist(e.touches) / pinch.d)); const f = Z.z / pinch.z; Z.x = pinch.x * f; Z.y = pinch.y * f; zApply(); }
+      if (pinch && e.touches.length === 2) { e.preventDefault(); const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2; Z.z = Math.max(1, Math.min(4, pinch.z * dist(e.touches) / pinch.d)); Z.x = mx - pinch.cx - Z.z * pinch.px; Z.y = my - pinch.cy - Z.z * pinch.py; zApply(); }
       else if (pan && e.touches.length === 1) { e.preventDefault(); Z.x = e.touches[0].clientX - pan.x; Z.y = e.touches[0].clientY - pan.y; zApply(); }
     }, { passive: false });
     stage.addEventListener('touchend', e => {
