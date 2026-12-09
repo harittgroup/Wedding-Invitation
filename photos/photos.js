@@ -641,10 +641,10 @@
     $('#v-play').onclick = () => playing ? stop() : play();
     // Full screen: the whole viewer fills the screen; the slideshow line hides there.
     const fsOk = !!(V.requestFullscreen || V.webkitRequestFullscreen), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-    $('#v-full').hidden = !fsOk;
-    $('#v-full').onclick = () => fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (V.requestFullscreen || V.webkitRequestFullscreen).call(V);
-    const fsSync = () => { const on = !!fsEl(); V.classList.toggle('is-full', on); $('#v-full span').textContent = on ? 'Exit full screen' : 'Full screen'; };
-    document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+    let pseudo = false; // phones without the full screen API (iPhone): the viewer already fills the screen, so just hide the extras
+    $('#v-full').onclick = () => { if (!fsOk) { pseudo = !pseudo; return fsSync(); } fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (V.requestFullscreen || V.webkitRequestFullscreen).call(V); };
+    const fsSync = () => { const on = !!fsEl() || pseudo || (innerHeight >= screen.height - 2 && matchMedia('(hover:hover)').matches); V.classList.toggle('is-full', on); $('#v-full span').textContent = on ? 'Exit full screen' : 'Full screen'; };
+    addEventListener('resize', fsSync); document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
     $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
