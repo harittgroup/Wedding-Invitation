@@ -107,7 +107,7 @@
   }
 
   const phStyle = p => `--h:${p.h};--s:${p.s};--x:${p.x}%;--y:${p.y}%`;
-  const bgOf = (it, w) => it.ph ? phStyle(it.ph) : `background-image:url("${img(it.id, w)}"),url("${direct(it.id, w)}")`;
+  const bgOf = (it, w) => it.ph ? phStyle(it.ph) : `background-image:url('${img(it.id, w)}'),url('${direct(it.id, w)}')`;
 
   // ---------- Favourites ----------
   const FKEY = 'pv-favourites';
@@ -200,7 +200,7 @@
         const [i, x, y, w, h] = p.rep, it = items[i], W = it.w, H = it.h;
         const side = Math.min(Math.max(w * W, h * H) * 1.8, W, H), cx = (x + w / 2) * W, cy = (y + h / 2) * H;
         const left = Math.max(0, Math.min(W - side, cx - side / 2)), top = Math.max(0, Math.min(H - side, cy - side / 2));
-        st = `background-image:url("${img(it.id, 1280)}");background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : left / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : top / (H - side) * 100).toFixed(1)}%`;
+        st = `background-image:url('${img(it.id, 1280)}');background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : left / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : top / (H - side) * 100).toFixed(1)}%`;
       }
       return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) + ', ' : ''}${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
     };
@@ -495,7 +495,7 @@
   async function search(file) {
     const url = URL.createObjectURL(file);
     $('#selfie').src = url; step('scan'); note('Getting ready…', 8);
-    const faceStyle = `background-image:url("${url}")`;
+    const faceStyle = `background-image:url('${url}');background-size:cover;background-position:center 35%`;
     if (mock) {
       let p = 8; const t = setInterval(() => { p += 4; note(`Checking ${Math.round(items.length * p / 100)} of ${items.length} photos`, p); if (p >= 100) { clearInterval(t); closeSheet(); showSet(new Set(people[0].items), 'me', faceStyle); } }, 60);
       return;
