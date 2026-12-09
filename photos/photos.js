@@ -482,7 +482,7 @@
       const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
       const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
       const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
-      if (e.target.closest('.occ[data-id], .chapter') && body.classList.contains('days-on')) hideDays();
+      const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
       const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); return showSet(new Set(people[+p.dataset.person].items), 'me', p.querySelector('.ring').getAttribute('style')); }
@@ -541,6 +541,14 @@
       else if (!D.hidden && e.key === 'Escape') closeDl();
       else if (!sheet.hidden && e.key === 'Escape') closeSheet();
     });
+    // Jump to a celebration without smooth-scrolling through others (their grids grow as they pass, which moved the target).
+    function jumpTo(id) {
+      const el = document.getElementById(id); if (!el) return;
+      const y = () => el.getBoundingClientRect().top + scrollY - ($('#occ-nav').offsetHeight || 60);
+      scrollTo({ top: y(), behavior: 'instant' }); history.replaceState(null, '', '#' + id);
+      let n = 0; const fix = () => { const d = y() - scrollY; if (Math.abs(d) > 2) scrollTo({ top: y(), behavior: 'instant' }); if (++n < 40) requestAnimationFrame(fix); };
+      requestAnimationFrame(fix);
+    }
     addEventListener('hashchange', fromHash);
 
     const links = $$('.occ');

@@ -417,5 +417,4 @@ main{padding-bottom:20px}
 @media (max-width:700px){.cover-actions{gap:10px}.cover-actions .btn.glass{height:46px}}
 
 /* perf */
-.occasion,.day{content-visibility:auto;contain-intrinsic-size:auto 1400px}
 .tile img{content-visibility:auto}
