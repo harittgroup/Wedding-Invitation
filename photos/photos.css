@@ -630,3 +630,8 @@ main{padding-bottom:20px}
 .vtabs a.on{background:linear-gradient(180deg,#f0d48e,#c99c46);color:#2a1408}
 
 #v-music[aria-pressed="false"]{opacity:.55}
+
+/* Pill sits in the top-left corner, inside the frame, away from faces */
+.vtabs,.tabs{top:max(30px,calc(env(safe-area-inset-top) + 16px))!important;left:32px!important;translate:none!important;padding:4px!important}
+.vtabs a,.tabs a{padding:8px 16px!important;font-size:13px!important}
+@media (max-width:600px){.vtabs,.tabs{left:26px!important;top:max(26px,calc(env(safe-area-inset-top) + 12px))!important}}

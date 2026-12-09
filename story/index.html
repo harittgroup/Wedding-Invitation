@@ -74,6 +74,11 @@ a{color:inherit}
 .card3d{opacity:0;transition:opacity 1s var(--ease)}.card3d.in{opacity:1}
 .pics span{opacity:0;transition:opacity .8s var(--ease)}.pics span.in{opacity:1}
 @media (prefers-reduced-motion:reduce){.step{opacity:1;transform:none;transition:none}.card3d{animation:none}}
+
+/* Pill sits in the top-left corner, inside the frame, away from faces */
+.vtabs,.tabs{top:max(30px,calc(env(safe-area-inset-top) + 16px))!important;left:32px!important;translate:none!important;padding:4px!important}
+.vtabs a,.tabs a{padding:8px 16px!important;font-size:13px!important}
+@media (max-width:600px){.vtabs,.tabs{left:26px!important;top:max(26px,calc(env(safe-area-inset-top) + 12px))!important}}
 </style>
 </head>
 <body>
