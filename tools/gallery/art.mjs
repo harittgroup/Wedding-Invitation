@@ -179,10 +179,7 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
   let cut;
   const own = new URL('./cover-couple.png', import.meta.url).pathname;
   if (!sfx && await fs.access(own).then(() => 1, () => 0)) {
-    const src = path.join(TMP, 'own-src.jpg'), dst = path.join(TMP, 'own-cut.png');
-    await sharp(own).jpeg({ quality: 96 }).toFile(src);
-    await run('rembg', ['i', '-m', 'isnet-general-use', src, dst], { timeout: 600e3 });
-    cut = await sharp(dst).modulate({ brightness: .9, saturation: .9 }).linear(.94, 4).png().toBuffer();
+    cut = await sharp(own).modulate({ brightness: .9, saturation: .9 }).linear(.94, 4).png().toBuffer();
   } else cut = await cutout(coupleIt, 2600);
     for (const [name, CW, CH, sides] of [[`cover-d${sfx}.jpg`, 2560, 1440, true], [`cover-m${sfx}.jpg`, 1290, 2300, false]]) {
       const back = await sharp(Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="b" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#6a1f2c"/><stop offset=".55" stop-color="#3a0f19"/><stop offset="1" stop-color="#1a0a0d"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#b)"/></svg>`)).png().toBuffer();
@@ -192,7 +189,7 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
         for (const [it, x, fl, fr] of [[leftIt, 0, false, true], [rightIt, CW - sw, true, false]]) {
           const bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
           const img = await faceCrop(it, bx, sw, CH, { focusY: .34, fill: .5 });
-          const m = await masked(img.modulate({ brightness: .42, saturation: .6 }).blur(3.5), sw, CH, fl, fr);
+          const m = await masked(img.modulate({ brightness: .32, saturation: .5 }).blur(7), sw, CH, fl, fr);
           layers.push({ input: await sharp(m).ensureAlpha(.9).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".8"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
         }
       }
