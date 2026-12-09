@@ -130,7 +130,7 @@
   // ---------- Render ----------
   function tile(it) {
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
-      : `<img src=""${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
+      : `<img src=""${img(it.id, 640)}"${it.fy != null ? ` style="object-position:50% ${Math.max(0, Math.min(100, it.fy - 8))}%"` : ''} alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
     return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more">+${it.more}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
   }

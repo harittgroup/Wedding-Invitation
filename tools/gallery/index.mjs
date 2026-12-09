@@ -127,7 +127,7 @@ async function main() {
         byId[f.id] = fcs;
         const st = await sharp(small).stats();
         got.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: exifTime(ex?.DateTimeOriginal || ex?.CreateDate), w, h,
-          q: +st.sharpness.toFixed(2), fc: fcs.length, fs: fcs.length ? Math.max(...fcs.map(x => x[3])) : 0 });
+          q: +st.sharpness.toFixed(2), fc: fcs.length, fs: fcs.length ? Math.max(...fcs.map(x => x[3])) : 0, fy: fcs.length ? Math.round(100 * fcs.reduce((s, x) => s + (x[1] + x[3] / 2) * x[2] * x[3], 0) / fcs.reduce((s, x) => s + x[2] * x[3], 0)) : undefined });
       } else {
         let src = null, stdout = '';
         for (const u of [`https://lh3.googleusercontent.com/d/${f.id}=s0-d`, `https://drive.usercontent.google.com/download?id=${f.id}&export=download&confirm=t`]) {
