@@ -91,11 +91,13 @@ function best(list, n) {
   for (const it of [...list].sort((a, b) => sc(b) - sc(a))) {
     if (out.length >= n) break;
     if (out.some(o => near(o, it))) continue;
-    if (kind(it) !== 'both' && out.some(o => kind(o) === kind(it))) continue; // no repeated solo shots of one person
+    if (kind(it) === 'o') continue; // couple first, never friends in the first pass
+    if (kind(it) !== 'both' && out.filter(o => kind(o) === kind(it)).length >= 2) continue;
     out.push(it);
   }
-  const grp = it => kind(it) === 'o' && it.fc >= 2 ? 1 : 0;
-  for (const it of [...list].sort((a, b) => grp(b) - grp(a) || sc(b) - sc(a))) { if (out.length >= n) break; if (!out.includes(it) && !out.some(o => near(o, it))) out.push(it); }
+  // Fill up with more of the couple (other angles) before anyone else; friends only if nothing else exists.
+  const mine = it => kind(it) === 'o' ? 0 : 1;
+  for (const it of [...list].sort((a, b) => mine(b) - mine(a) || sc(b) - sc(a))) { if (out.length >= n) break; if (!out.includes(it) && !out.some(o => near(o, it))) out.push(it); }
   out.sort((a, b) => (kind(b) === 'both') - (kind(a) === 'both') || ((b.gf || b.bf) ? 1 : 0) - ((a.gf || a.bf) ? 1 : 0));
   return out;
 }
