@@ -7,11 +7,11 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
 const b = await chromium.launch(), out = [];
 const ID = process.env.URL || 'haldi';
 for (const [name, opts] of [['d', { viewport: { width: 1440, height: 1500 } }], ['m', { ...devices['iPhone 13'], viewport: { width: 390, height: 1700 } }]]) {
-  const ctx = await b.newContext(opts), p = await ctx.newPage(); const bad = {}; p.on('requestfailed', r => { const h = new URL(r.url()).host; bad[h] = (bad[h] || 0) + 1; }); p.on('response', r => { if (r.status() >= 400) { const h = new URL(r.url()).host + ':' + r.status(); bad[h] = (bad[h] || 0) + 1; } }); p.on('pageerror', e => console.log('PAGEERR ' + e.message));
+  const ctx = await b.newContext(opts), p = await ctx.newPage(); const bad = {}; p.on('requestfailed', r => { const h = new URL(r.url()).host; bad[h] = (bad[h] || 0) + 1; }); p.on('response', r => { if (r.status() >= 400) { const h = new URL(r.url()).host + ':' + r.status(); bad[h] = (bad[h] || 0) + 1; } }); p.on('pageerror', e => console.log('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE ' + m.text().slice(0, 200)); }); p.on('response', r => { if (r.status() >= 400) console.log('HTTP ' + r.status() + ' ' + r.url().slice(0, 120)); });
   await p.goto('http://localhost:8765/photos/preview.html', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000);
-  if (ID.startsWith('/')) {
+  if (ID.startsWith('/') || ID.startsWith('http')) {
     await p.setViewportSize(name === 'd' ? { width: 1440, height: 900 } : { width: 390, height: 844 });
-    await p.goto('http://localhost:8765' + ID, { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(4000);
+    await p.goto(ID.startsWith('http') ? ID : 'http://localhost:8765' + ID, { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(4000);
     const H = await p.evaluate(() => document.body.scrollHeight), vh = name === 'd' ? 900 : 844;
     for (let y = 0; y < H && out.length < 40; y += vh * .9) { await p.evaluate(y => scrollTo(0, y), y); await p.waitForTimeout(2600); out.push(await p.screenshot({ type: 'jpeg', quality: 80 })); }
     console.log('BAD ' + name + ' ' + JSON.stringify(bad)); await ctx.close(); continue;
