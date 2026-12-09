@@ -360,6 +360,7 @@
   }
   const syncFavBtn = () => { const it = list[idx], b = $('#v-fav'); b.hidden = it.k === 'v'; b.setAttribute('aria-pressed', favs.has(it.id)); b.querySelector('span').textContent = favs.has(it.id) ? 'Saved' : 'Favourite'; };
   function show(fade, dir) {
+    zReset();
     const it = list[idx];
     const old = stage.querySelector('.v-slide:not(.out)');
     const s = document.createElement('div'); s.className = 'v-slide' + (fade ? ' out' : '') + (dir ? (dir > 0 ? ' from-r' : ' from-l') : ''); s.innerHTML = '<span class="v-spin"></span>' + slideHTML(it);
@@ -574,6 +575,24 @@
   const syncMaybe = () => { const n = $$('#maybe-row .mb[aria-pressed="true"]').length; $('#maybe-add').disabled = !n; $('#maybe-add span').textContent = n ? `Add ${n}` : 'Add'; };
 
   // ---------- Select photos to download ----------
+  // ---------- Zoom in the viewer (pinch, double-tap, double-click) ----------
+  const Z = { z: 1, x: 0, y: 0, el: null };
+  const zEl = () => stage.querySelector('.v-slide:not(.out) .pic');
+  function zApply(anim) {
+    const el = zEl(); if (!el) return; Z.el = el;
+    const r = el.getBoundingClientRect(), w = r.width / Z.z, h = r.height / Z.z, mx = Math.max(0, (w * Z.z - w) / 2), my = Math.max(0, (h * Z.z - h) / 2);
+    Z.x = Math.max(-mx, Math.min(mx, Z.x)); Z.y = Math.max(-my, Math.min(my, Z.y));
+    el.style.transition = anim ? 'transform .3s cubic-bezier(.2,.7,.2,1)' : 'none';
+    el.style.transform = Z.z > 1 ? `translate(${Z.x}px,${Z.y}px) scale(${Z.z})` : '';
+    V.classList.toggle('zoomed', Z.z > 1);
+  }
+  function zReset() { if (Z.el) { Z.el.style.transform = ''; } Z.z = 1; Z.x = 0; Z.y = 0; Z.el = null; V?.classList.remove('zoomed'); }
+  function zToggle(cx, cy) {
+    const el = zEl(); if (!el || el.closest('.v-slide').querySelector('video,iframe')) return;
+    if (Z.z > 1) { Z.z = 1; Z.x = 0; Z.y = 0; return zApply(true); }
+    const r = el.getBoundingClientRect(), k = 2.5;
+    Z.z = k; Z.x = (r.left + r.width / 2 - cx) * (k - 1); Z.y = (r.top + r.height / 2 - cy) * (k - 1); zApply(true);
+  }
   const picked = new Set();
   let pseudo = false;
   let saveFew = () => {};
@@ -682,7 +701,27 @@
     let sx = null, sy0 = null;
     // The photo follows the finger, then glides away while the next one slides in.
     let drag = null;
-    stage.addEventListener('touchstart', e => { if (e.touches.length > 1) { sx = null; return; } sx = e.touches[0].clientX; sy0 = e.touches[0].clientY; drag = stage.querySelector('.v-slide:not(.out)'); }, { passive: true });
+    let pinch = null, pan = null, lastTap = 0, tapT = 0;
+    const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    stage.addEventListener('touchstart', e => {
+      if (e.touches.length === 2 && zEl()) { e.preventDefault(); stop(); pinch = { d: dist(e.touches), z: Z.z, x: Z.x, y: Z.y, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2, cy: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; pan = null; }
+      else if (e.touches.length === 1 && Z.z > 1) pan = { x: e.touches[0].clientX - Z.x, y: e.touches[0].clientY - Z.y, sx: e.touches[0].clientX, sy: e.touches[0].clientY };
+    }, { passive: false });
+    stage.addEventListener('touchmove', e => {
+      if (pinch && e.touches.length === 2) { e.preventDefault(); const r = zEl().getBoundingClientRect(); Z.z = Math.max(1, Math.min(4, pinch.z * dist(e.touches) / pinch.d)); const f = Z.z / pinch.z; Z.x = pinch.x * f; Z.y = pinch.y * f; zApply(); }
+      else if (pan && e.touches.length === 1) { e.preventDefault(); Z.x = e.touches[0].clientX - pan.x; Z.y = e.touches[0].clientY - pan.y; zApply(); }
+    }, { passive: false });
+    stage.addEventListener('touchend', e => {
+      if (pinch && e.touches.length < 2) { pinch = null; if (Z.z < 1.08) { Z.z = 1; Z.x = Z.y = 0; zApply(true); } return; }
+      const t = e.changedTouches[0], moved = pan && Math.hypot(t.clientX - pan.sx, t.clientY - pan.sy) > 8; pan = null;
+      if (moved || e.touches.length) return;
+      const now = Date.now();
+      if (now - lastTap < 300) { clearTimeout(tapT); lastTap = 0; zToggle(t.clientX, t.clientY); }
+      else lastTap = now;
+    });
+    stage.addEventListener('dblclick', e => { if (matchMedia('(hover:hover)').matches) { e.preventDefault(); zToggle(e.clientX, e.clientY); } });
+    stage.addEventListener('mousemove', e => { if (Z.z > 1 && matchMedia('(hover:hover)').matches) { const r = Z.el.parentElement.getBoundingClientRect(); Z.x = (r.left + r.width / 2 - e.clientX) * (Z.z - 1) * .9; Z.y = (r.top + r.height / 2 - e.clientY) * (Z.z - 1) * .9; zApply(); } });
+    stage.addEventListener('touchstart', e => { if (e.touches.length > 1 || Z.z > 1) { sx = null; return; } sx = e.touches[0].clientX; sy0 = e.touches[0].clientY; drag = stage.querySelector('.v-slide:not(.out)'); }, { passive: true });
     stage.addEventListener('touchmove', e => {
       if (sx === null || !drag || e.touches.length > 1) return; const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy0;
       if (Math.abs(dx) < Math.abs(dy)) return;
@@ -696,9 +735,9 @@
       snap(); drag = null;
       if (false) {}
       else if (dy > 90) close();
-      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else V.classList.toggle('chrome-off'); }
+      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else { clearTimeout(tapT); tapT = setTimeout(() => { if (Z.z === 1) V.classList.toggle('chrome-off'); }, 300); } }
     });
-    stage.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches && e.target === stage) close(); });
+    stage.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches && e.target === stage && Z.z === 1) close(); });
 
     addEventListener('keydown', e => {
       if (!V.hidden) { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') { stop(); go(-1); } if (e.key === 'ArrowRight') { stop(); go(1); } if (e.key === ' ') { e.preventDefault(); playing ? stop() : play(); } }

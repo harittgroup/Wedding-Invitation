@@ -696,3 +696,9 @@ html.get-only #dl .scrim{background:transparent}
 html.get-only #dl [data-dl-close]{display:none}
 html.get-only body::before{content:"Pulkit & Varsha";position:fixed;left:0;right:0;top:22vh;text-align:center;font:500 clamp(40px,9vw,64px)/1 "Cormorant Garamond",Cormorant,Georgia,serif;color:#fbefd8;letter-spacing:-.01em}
 html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;right:0;top:calc(22vh - 34px);text-align:center;font:600 11px/1 Mont,sans-serif;letter-spacing:.32em;color:#e7c983}
+/* Viewer zoom */
+.v-slide .pic{will-change:transform;transform-origin:50% 50%}
+.viewer.zoomed .v-stage{cursor:zoom-out}
+.viewer.zoomed .v-nav,.viewer.zoomed .v-progress{opacity:0;pointer-events:none}
+#v-stage{touch-action:pan-y}
+.viewer.zoomed #v-stage{touch-action:none}
