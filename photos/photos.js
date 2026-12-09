@@ -177,7 +177,7 @@
             <button type="button" role="tab" data-tab="all" aria-selected="true">All<small>${o.items.length}</small></button>
             ${pics.length ? `<button type="button" role="tab" data-tab="photos" aria-selected="false">Photos<small data-pc>${pics.length}</small></button>` : ''}
             ${vids.length ? `<button type="button" role="tab" data-tab="videos" aria-selected="false">Videos<small data-vc>${vids.length}</small></button>` : ''}
-            ${hasMore ? `<button type="button" role="tab" data-tab="best" aria-selected="false">Best moments<small>${o.best.length}</small></button>` : ''}
+            ${hasMore ? `<button type="button" role="tab" data-tab="best" aria-selected="false"><span class="lg">Best moments</span><span class="sm">Best</span><small>${o.best.length}</small></button>` : ''}
           </div>
           ${vids.length ? `<div class="vids-wrap"><div class="sub vids"><h3>Videos</h3></div><div class="videos">${vids.map(tile).join('')}</div>${vids.length > 6 ? `<div class="see-all vids-more"><button class="btn line" type="button" data-tab-go="videos">See all ${vids.length} videos</button></div>` : ''}</div>` : ''}
           ${pics.length ? `
@@ -544,7 +544,7 @@
     // Jump to a celebration without smooth-scrolling through others (their grids grow as they pass, which moved the target).
     function jumpTo(id) {
       const el = document.getElementById(id); if (!el) return;
-      const y = () => el.getBoundingClientRect().top + scrollY - ($('#occ-nav').offsetHeight || 60);
+      const tg = el.querySelector('.banner') || el, y = () => tg.getBoundingClientRect().top + scrollY - ($('#occ-nav').offsetHeight || 60) - 14;
       history.replaceState(null, '', '#' + id);
       // Smooth scroll that re-aims every frame, so sections growing on the way can't push it off target.
       const y0 = scrollY, dist = Math.abs(y() - y0), dur = Math.min(1100, 450 + dist / 8), t0 = performance.now();

@@ -418,3 +418,14 @@ main{padding-bottom:20px}
 
 /* perf */
 .tile img{content-visibility:auto}
+.occasion .seg button[aria-selected="true"],.occasion .seg button[aria-selected="true"]:hover{color:#fff}
+@media (hover:none){.seg button:hover,.occasion .seg button:hover{color:var(--muted)}}
+.seg .sm{display:none}
+@media (max-width:700px){
+.seg{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible}
+.seg button{justify-content:center;padding:10px 4px;gap:5px;font-size:13px}
+.seg button small{font-size:11px}
+.seg .lg{display:none}.seg .sm{display:inline}
+.fav{width:28px;height:28px;top:6px;right:6px;background:#1a0a0d4d}
+.fav svg{width:14px;height:14px}
+}
