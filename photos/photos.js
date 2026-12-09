@@ -178,8 +178,9 @@
         </div></section>`;
     }).join('');
 
-    $('#people').classList.toggle('few', people.length <= 3);
-    $('#people').insertAdjacentHTML('beforeend', people.map((p, k) => {
+    const main = people.filter(p => p.name), fam = people.filter(p => !p.name);
+    $('#people').classList.toggle('few', main.length <= 3);
+    const personHTML = (p, k) => {
       let st = '';
       if (p.art) st = `background-image:url('${artUrl(p.art)}')`;
       else if (p.ph) st = phStyle(p.ph);
@@ -189,8 +190,10 @@
         const left = Math.max(0, Math.min(W - side, cx - side / 2)), top = Math.max(0, Math.min(H - side, cy - side / 2));
         st = `background-image:url("${img(it.id, 1280)}");background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : left / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : top / (H - side) * 100).toFixed(1)}%`;
       }
-      return `<button class="person" type="button" data-person="${k}"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name ? `<b>${esc(p.name)}</b><small>${plural(p.items.length, 'photo')}</small>` : `<b>${plural(p.items.length, 'photo')}</b>`}</button>`;
-    }).join(''));
+      return `<button class="person${p.name ? '' : ' fam'}" type="button" data-person="${k}"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name ? `<b>${esc(p.name)}</b><small>${plural(p.items.length, 'photo')}</small>` : `<small>${plural(p.items.length, 'photo')}</small>`}</button>`;
+    };
+    $('#people').insertAdjacentHTML('beforeend', main.map(p => personHTML(p, people.indexOf(p))).join(''));
+    if (fam.length) $('#people').insertAdjacentHTML('afterend', `<div class="family"><p class="family-t">Family</p><div class="family-row">${fam.map(p => personHTML(p, people.indexOf(p))).join('')}</div></div>`);
     syncFavPill();
   }
 
