@@ -382,3 +382,10 @@ main{padding-bottom:20px}
 .chapter::after{border-color:color-mix(in srgb,var(--acc) 50%,#e2c47c88)}
 .chapter-t small::before{content:"";display:block;width:26px;height:2px;margin:0 auto 8px;border-radius:2px;background:color-mix(in srgb,var(--acc) 70%,#fff)}
 .occ[data-id].on{background:var(--acc,var(--wine))}
+.occasion[data-tab="all"] .videos{grid-template-columns:repeat(6,1fr)}
+.occasion[data-tab="all"] .videos .tile:nth-child(n+7){display:none}
+.vids-more{display:none;margin:16px 0 8px}
+.occasion[data-tab="all"] .vids-more{display:flex}
+.filtering .vids-more{display:none!important}
+.filtering .occasion[data-tab="all"] .videos .tile.me{display:block}
+@media (max-width:700px){.occasion[data-tab="all"] .videos{grid-template-columns:repeat(3,1fr)}}

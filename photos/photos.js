@@ -169,7 +169,7 @@
             ${vids.length ? `<button type="button" role="tab" data-tab="videos" aria-selected="false">Videos<small data-vc>${vids.length}</small></button>` : ''}
             ${hasMore ? `<button type="button" role="tab" data-tab="best" aria-selected="false">Best moments<small>${o.best.length}</small></button>` : ''}
           </div>
-          ${vids.length ? `<div class="vids-wrap"><div class="sub vids"><h3>Videos</h3></div><div class="videos">${vids.map(tile).join('')}</div></div>` : ''}
+          ${vids.length ? `<div class="vids-wrap"><div class="sub vids"><h3>Videos</h3></div><div class="videos">${vids.map(tile).join('')}</div>${vids.length > 6 ? `<div class="see-all vids-more"><button class="btn line" type="button" data-tab-go="videos">See all ${vids.length} videos</button></div>` : ''}</div>` : ''}
           ${pics.length ? `
           <div class="best-wrap"><div class="grid">${hasMore ? o.best.map(tile).join('') : ''}</div>
             <div class="see-all"><button class="btn line" type="button" data-tab-go="all">See all ${pics.length} photos</button></div></div>
