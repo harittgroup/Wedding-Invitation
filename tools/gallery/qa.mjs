@@ -2,6 +2,29 @@
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+// arc:<a.jpg>,<b.jpg> → run the ArcFace selfie search on the local checkout with test faces; log hit/maybe counts + a hit sheet
+if ((process.env.URL || '').startsWith('arc:')) {
+  const { chromium } = await import('playwright'); const sharp = (await import('sharp')).default;
+  const root = path.resolve('../..'), T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.onnx': 'application/octet-stream', '.bin': 'application/octet-stream', '.woff2': 'font/woff2' };
+  http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(8766);
+  const b = await chromium.launch();
+  for (const f of process.env.URL.slice(4).split(',')) {
+    const p = await b.newPage({ viewport: { width: 1280, height: 900 } }); p.on('pageerror', e => console.log('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE ' + m.text().slice(0, 200)); });
+    await p.goto('http://localhost:8766/photos/?arc=1', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(2000);
+    await p.locator('[data-find]').first().click().catch(() => {}); await p.waitForTimeout(500);
+    await p.locator('input[data-pick]').nth(1).setInputFiles(path.resolve('test-faces', f));
+    await p.waitForFunction(() => document.querySelector('#mine') || !document.querySelector('#maybe')?.hidden || /found|couldn|wrong/i.test(document.querySelector('#sheet')?.innerText || ''), null, { timeout: 120000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const r = await p.evaluate(() => ({ hits: document.querySelectorAll('#mine .tile').length, head: document.querySelector('#mine .mine-sub, #mine p')?.innerText, maybe: document.querySelectorAll('#maybe-row .mb').length, sheet: document.querySelector('#sheet:not([hidden])')?.innerText?.slice(0, 120) }));
+    console.log('ARC ' + f + ' ' + JSON.stringify(r));
+    const shot = await p.screenshot({ fullPage: false, type: 'jpeg', quality: 60 });
+    await p.evaluate(() => document.querySelector('#mine')?.scrollIntoView()); await p.waitForTimeout(3000);
+    const shot2 = await p.screenshot({ type: 'jpeg', quality: 55 });
+    const sheet = await sharp({ create: { width: 1280, height: 1800, channels: 3, background: '#fff' } }).composite([{ input: shot, top: 0, left: 0 }, { input: await sharp(shot2).resize(1280, 900).toBuffer(), top: 900, left: 0 }]).jpeg({ quality: 55 }).toBuffer();
+    const b64 = sheet.toString('base64'); console.log('PIC-BEGIN ' + f); for (let i = 0; i < b64.length; i += 8000) console.log(b64.slice(i, i + 8000)); console.log('PIC-END');
+  }
+  process.exit(0);
+}
 // fetch:<id>,<id>  → print each photo (w1400 from the edge) as base64 between PIC-BEGIN <id> / PIC-END
 if ((process.env.URL || '').startsWith('fetch:')) {
   for (const id of process.env.URL.slice(6).split(',')) {
