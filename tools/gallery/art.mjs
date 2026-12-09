@@ -201,7 +201,11 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
         const ownCut = !sfx && await fs.access(new URL('./cover-couple.png', import.meta.url).pathname).then(() => 1, () => 0);
         const big = await sharp(cut).resize({ width: Math.round(CW * (ownCut ? .86 : 1.12)) }).toBuffer(), bm = await sharp(big).metadata();
         top = Math.round(CH * (ownCut ? .07 : .14));
-        if (ownCut) { cutImg = await sharp(big).extract({ left: 0, top: 0, width: bm.width, height: Math.min(bm.height, CH - top) }).toBuffer(); }
+        if (ownCut) {
+          const hh = Math.min(bm.height, CH - top) - 4;
+          const fade = Buffer.from(`<svg width="${bm.width}" height="${hh}"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="${bm.width}" height="${hh}" fill="url(#f)"/></svg>`);
+          cutImg = await sharp(await sharp(big).extract({ left: 0, top: 0, width: bm.width, height: hh }).png().toBuffer()).composite([{ input: fade, blend: 'dest-in' }]).png().toBuffer();
+        }
         else
         cutImg = await sharp(big).extract({ left: Math.round((bm.width - CW) / 2), top: 0, width: CW, height: Math.min(bm.height, CH - top) }).toBuffer();
       }
