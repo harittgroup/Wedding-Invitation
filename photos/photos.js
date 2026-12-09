@@ -130,9 +130,9 @@
   // ---------- Render ----------
   function tile(it) {
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
-      : `<img src=""${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
+      : `<img src="${img(it.id, 640)}"${it.fy != null ? ` style="object-position:50% ${Math.max(0, Math.min(100, it.fy - 8))}%"` : ''} alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
-    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more">+${it.more}</span>` : ''}</button>`;
+    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more">+${it.more}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
   }
   const coverOf = o => items.find(it => it.id === o.cover) || o.best.find(it => it.r > 1.2) || o.best[0] || o.items[0];
   const countLine = o => { const p = o.items.filter(i => i.k === 'p').length, v = o.items.length - p; return [p && plural(p, 'photo'), v && plural(v, 'video')].filter(Boolean).join(' · '); };
@@ -145,7 +145,7 @@
 
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
-    if (art?.cover) {
+    if (art?.cover && G.coverArt !== false) {
       // Album cover: a few designed pages that slowly melt into each other.
       const sl = art.cover.slides?.length ? art.cover.slides : [art.cover];
       cov.classList.add('art');
@@ -178,6 +178,7 @@
             ${pics.length ? `<button type="button" role="tab" data-tab="photos" aria-selected="true">Photos<small data-pc>${pics.length}</small></button>` : ''}
             ${vids.length ? `<button type="button" role="tab" data-tab="videos" aria-selected="${!pics.length}">Videos<small data-vc>${vids.length}</small></button>` : ''}
             ${hasMore ? `<button type="button" role="tab" data-tab="best" aria-selected="false"><span class="lg">Best moments</span><span class="sm">Best</span><small>${o.best.length}</small></button>` : ''}
+            ${pics.length ? `<button type="button" class="sel-go" data-sel-go><svg><use href="#i-check"/></svg>Select</button>` : ''}
           </div>
           ${vids.length ? `<div class="vids-wrap"><div class="videos">${vids.map(tile).join('')}</div></div>` : ''}
           ${pics.length ? `
@@ -281,7 +282,7 @@
 
   // ---------- Filter views (person, selfie, favourites) ----------
   let filtered = null, view = null, viewLabel = '';
-  function showSet(set, kind, face) {
+  function showSet(set, kind, face, who) {
     view = kind; filtered = items.filter(it => set.has(it.i));
     occs.forEach(o => { const g = expand(o.id); if (g && g.children.length < o.items.filter(i => i.k === 'p').length) { g.innerHTML = o.items.filter(i => i.k === 'p').map(tile).join(''); } }); $$('.occasion').forEach(s => setTab(s, s.querySelector('[data-tab="photos"]') ? 'photos' : 'videos'));
     $$('.tile').forEach(t => t.classList.toggle('me', set.has(+t.dataset.i)));
@@ -305,11 +306,32 @@
     $('#found-count').textContent = kind === 'favs' ? `Your favourites · ${n}` : `You are in ${n} ${n === 1 ? 'memory' : 'memories'}`;
     viewLabel = kind === 'favs' ? 'your favourites' : 'photos of you';
     $('#found-split').textContent = occs.map(o => [o.name, o.items.filter(i => set.has(i.i)).length]).filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(' · ');
-    $('#found').hidden = false; syncFavPill();
-    $('#occ-nav').scrollIntoView({ behavior: 'smooth' });
+    syncFavPill(); renderMine(set, kind, face, who);
+  }
+  // "Your photos": one calm page with only the matched photos, grouped by celebration.
+  function renderMine(set, kind, face, who) {
+    let box = $('#mine');
+    if (!box) { box = document.createElement('section'); box.id = 'mine'; box.className = 'mine'; $('#sections').before(box); }
+    const groups = occs.filter(o => o.items.length && o.id !== 'more').sort((x, y) => (x.from || 'z').localeCompare(y.from || 'z')).map(o => [o, o.items.filter(i => set.has(i.i))]).filter(g => g[1].length);
+    const more = occs.find(o => o.id === 'more'); if (more) { const m = more.items.filter(i => set.has(i.i)); if (m.length) groups.push([more, m]); }
+    const n = groups.reduce((a, g) => a + g[1].length, 0), nv = groups.reduce((a, g) => a + g[1].filter(i => i.k === 'v').length, 0);
+    const title = kind === 'favs' ? 'Your favourites' : who === 'You' ? 'Your photos' : who === 'Together' ? 'Pulkit & Varsha' : who ? `${who}'s photos` : 'Your photos';
+    const faceHTML = kind === 'favs' ? '<span class="mine-face heart"><svg><use href="#i-heart"/></svg></span>' : `<span class="mine-face${(face || '').includes('--h') ? ' ph' : ''}" style="${face || ''}"></span>`;
+    box.innerHTML = `<div class="mine-head">
+        <button class="mine-back" type="button" data-mine-close><svg><use href="#i-l"/></svg>Back to album</button>
+        ${faceHTML}
+        <h2>${esc(title)}</h2>
+        <p>${plural(n - nv, 'photo')}${nv ? ` and ${plural(nv, 'video')}` : ''} · ${groups.length === 1 ? groups[0][0].name : `${groups.length} celebrations`}</p>
+        <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button><button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button></div>
+      </div>
+      ${groups.length > 1 ? `<nav class="mine-chips" aria-label="Celebrations">${groups.map(([o, l]) => `<a href="#mine-${o.id}" data-mine-jump="${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}>${esc(o.name)}<small>${l.length}</small></a>`).join('')}</nav>` : ''}
+      ${groups.map(([o, l]) => `<div class="mine-occ" id="mine-${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}><div class="mine-occ-h"><h3>${esc(o.name)}</h3><span>${l.length}</span></div><div class="grid" data-mine-grid="${o.id}"></div></div>`).join('')}`;
+    groups.forEach(([o, l]) => chunked(box.querySelector(`[data-mine-grid="${o.id}"]`), l, 24));
+    body.classList.add('mine-on'); $('#found').hidden = true;
+    requestAnimationFrame(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
   function clearFound() {
-    filtered = null; view = null; $('#found').hidden = true; if ($('#maybe')) $('#maybe').hidden = true; $('#sections').classList.remove('filtering');
+    filtered = null; view = null; $('#found').hidden = true; body.classList.remove('mine-on'); $('#mine')?.remove(); if ($('#maybe')) $('#maybe').hidden = true; $('#sections').classList.remove('filtering');
     $$('.person').forEach(p => p.classList.remove('on'));
     occs.filter(o => o.items.length).forEach(o => {
       const sec = document.getElementById(o.id);
@@ -326,7 +348,8 @@
 
   // ---------- Viewer ----------
   const V = $('#viewer'), stage = $('#v-stage');
-  let list = [], idx = 0, playing = false, playT = null, chromeT = null;
+  let list = [], idx = 0, playing = false, playT = null, chromeT = null, musicOn = localStorage.getItem('pv-music') !== '0';
+  const syncMusic = () => { const b = $('#v-music'); if (!b) return; b.hidden = !playing; b.setAttribute('aria-pressed', String(musicOn)); b.querySelector('span').textContent = musicOn ? 'Music on' : 'Music off'; };
   function slideHTML(it) {
     if (it.ph) return `<span class="ph" style="${phStyle(it.ph)};--r:${it.r}"></span>`;
     if (it.k === 'v') return vidSet.has(it.id)
@@ -337,6 +360,7 @@
   }
   const syncFavBtn = () => { const it = list[idx], b = $('#v-fav'); b.hidden = it.k === 'v'; b.setAttribute('aria-pressed', favs.has(it.id)); b.querySelector('span').textContent = favs.has(it.id) ? 'Saved' : 'Favourite'; };
   function show(fade, dir) {
+    zReset();
     const it = list[idx];
     const old = stage.querySelector('.v-slide:not(.out)');
     const s = document.createElement('div'); s.className = 'v-slide' + (fade ? ' out' : '') + (dir ? (dir > 0 ? ' from-r' : ' from-l') : ''); s.innerHTML = '<span class="v-spin"></span>' + slideHTML(it);
@@ -358,18 +382,23 @@
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
     V.hidden = false; lock(); stage.innerHTML = ''; show(false); $('[data-v-close]').focus({ preventScroll: true });
   }
-  function close() { if (V.hidden) return; stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
+  function close() { if (V.hidden) return; V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
   function play() {
-    const pics = list.filter(i => i.k === 'p'); if (!pics.length) return;
+    // Slideshow shows different moments: photos of the same pose (taken within 20 s, same number of people) count once, the clearest one.
+    const distinct = l => { const out = []; let last = null; for (const it of l) { const t = it.t ? Date.parse(it.t) : 0; if (last && t && last.t0 && Math.abs(t - last.t0) < 20000 && Math.abs((it.fc || 0) - (last.it.fc || 0)) <= 1) { if ((it.q || 0) > (last.it.q || 0)) { out[out.length - 1] = it; last.it = it; } continue; } out.push(it); last = { it, t0: t }; } return out; };
+    const cur0 = list[idx], pics = distinct(list.filter(i => i.k === 'p')); if (!pics.length) return;
+    if (cur0 && cur0.k === 'p' && !pics.includes(cur0)) { const k = pics.findIndex(p => Math.abs(Date.parse(p.t || 0) - Date.parse(cur0.t || 0)) < 20000); if (k >= 0) pics[k] = cur0; }
     const cur = list[idx]; list = pics; idx = Math.max(0, pics.indexOf(cur)); if (cur.k !== 'p') show(false);
     playing = true; V.classList.add('playing'); $('#v-play span').textContent = 'Pause'; tick(); hideChrome();
+    if (musicOn) window.AlbumMusic?.start(); syncMusic();
   }
   function tick() {
     clearTimeout(playT); const bar = $('#v-progress i');
-    bar.style.transition = 'none'; bar.style.width = '0'; requestAnimationFrame(() => { bar.style.transition = 'width 4.5s linear'; bar.style.width = '100%'; });
-    playT = setTimeout(() => { if (go(1, true)) tick(); }, 4500);
+    bar.style.transition = 'none'; bar.style.width = '0'; requestAnimationFrame(() => { bar.style.transition = 'width 2.8s linear'; bar.style.width = '100%'; });
+    const nx = list[idx + 1]; if (nx) { const im = new Image(); im.src = big(nx.id); }
+    playT = setTimeout(() => { if (go(1, true)) tick(); }, 2800);
   }
-  function stop() { playing = false; clearTimeout(playT); clearTimeout(chromeT); V.classList.remove('playing', 'chrome-off'); $('#v-play span').textContent = 'Slideshow'; }
+  function stop() { window.AlbumMusic?.stop(); playing = false; syncMusic(); clearTimeout(playT); clearTimeout(chromeT); V.classList.remove('playing', 'chrome-off'); $('#v-play span').textContent = 'Slideshow'; }
   function hideChrome() { clearTimeout(chromeT); V.classList.remove('chrome-off'); if (playing) chromeT = setTimeout(() => V.classList.add('chrome-off'), 2500); }
 
   // ---------- Download all (zip on the device, or a link by email) ----------
@@ -377,12 +406,14 @@
   let dlSet = [], dlLabel = '', dlLink = '';
   const dstep = s => D.querySelectorAll('[data-dstep]').forEach(el => el.hidden = el.dataset.dstep !== s);
   function openDl(set, label, link, fromMail) {
+    if (!fromMail && set.filter(i => i.k === 'p').length <= 3) return saveFew(set.filter(i => i.k === 'p'));
     dlSet = set.filter(i => i.k === 'p'); dlLabel = label; dlLink = link;
     const n = dlSet.length, mb = Math.round(dlSet.reduce((s, i) => s + (i.b || 4.5e6), 0) / 1e6);
     $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
     $('#dl-sub').textContent = `${label[0].toUpperCase() + label.slice(1)} · about ${mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'}. Videos download one by one from the viewer.`;
-    $('#dl-mail').hidden = !!fromMail; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'Open the link later on Wi-Fi. The download starts by itself.';
+    $('#dl-mail').hidden = !!fromMail; $('#dl-now').closest('.sheet-actions').hidden = !fromMail; $('#dl-mail .or').hidden = true; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'We will email you a link. Tap it and the zip downloads by itself.';
     dstep('ask'); D.hidden = false; lock();
+    if (fromMail) setTimeout(zipNow, 400); // opened from the email: start the zip straight away
   }
   const closeDl = () => { if (D.hidden) return; D.hidden = true; unlock(); };
   const linkFor = (kind, val) => `${location.origin}${location.pathname}#zip=${kind}:${val}`;
@@ -543,21 +574,71 @@
   }
   const syncMaybe = () => { const n = $$('#maybe-row .mb[aria-pressed="true"]').length; $('#maybe-add').disabled = !n; $('#maybe-add span').textContent = n ? `Add ${n}` : 'Add'; };
 
+  // ---------- Select photos to download ----------
+  // ---------- Zoom in the viewer (pinch, double-tap, double-click) ----------
+  const Z = { z: 1, x: 0, y: 0, el: null };
+  const zEl = () => stage.querySelector('.v-slide:not(.out) .pic');
+  function zApply(anim) {
+    const el = zEl(); if (!el) return; Z.el = el;
+    const r = el.getBoundingClientRect(), w = r.width / Z.z, h = r.height / Z.z, mx = Math.max(0, (w * Z.z - w) / 2), my = Math.max(0, (h * Z.z - h) / 2);
+    Z.x = Math.max(-mx, Math.min(mx, Z.x)); Z.y = Math.max(-my, Math.min(my, Z.y));
+    el.style.transition = anim ? 'transform .3s cubic-bezier(.2,.7,.2,1)' : 'none';
+    el.style.transform = Z.z > 1 ? `translate(${Z.x}px,${Z.y}px) scale(${Z.z})` : '';
+    V.classList.toggle('zoomed', Z.z > 1);
+  }
+  function zReset() { if (Z.el) { Z.el.style.transform = ''; } Z.z = 1; Z.x = 0; Z.y = 0; Z.el = null; V?.classList.remove('zoomed'); }
+  function zToggle(cx, cy) {
+    const el = zEl(); if (!el || el.closest('.v-slide').querySelector('video,iframe')) return;
+    if (Z.z > 1) { Z.z = 1; Z.x = 0; Z.y = 0; return zApply(true); }
+    const r = el.getBoundingClientRect(), k = 2.5;
+    Z.z = k; Z.x = (r.left + r.width / 2 - cx) * (k - 1); Z.y = (r.top + r.height / 2 - cy) * (k - 1); zApply(true);
+  }
+  const picked = new Set();
+  let pseudo = false;
+  let saveFew = () => {};
+  let selOn = false, pressT = 0, pressed = false;
+  function selSync() {
+    $$('.tile.is-sel').forEach(t => { if (!picked.has(+t.dataset.i)) t.classList.remove('is-sel'); });
+    picked.forEach(i => $$(`.tile[data-i="${i}"]`).forEach(t => t.classList.add('is-sel')));
+    const n = picked.size;
+    $('#sel-n').textContent = n ? `${n} selected` : 'Tap photos to select';
+    $('#sel-dl').disabled = !n;
+  }
+  function selStart(first) {
+    selOn = true; body.classList.add('sel-on'); $('#selbar').hidden = false;
+    if (first != null) picked.add(first);
+    selSync();
+  }
+  function selEnd() { selOn = false; picked.clear(); body.classList.remove('sel-on'); $('#selbar').hidden = true; selSync(); }
+  function selToggle(i) { if (items[i].k !== 'p') return; picked.has(i) ? picked.delete(i) : picked.add(i); selSync(); }
+  // Phone: press and hold a photo to start selecting.
+  addEventListener('touchstart', e => { const t = e.target.closest('.tile:not(.v)'); if (!t || selOn) return; pressed = false; pressT = setTimeout(() => { pressed = true; navigator.vibrate?.(15); selStart(+t.dataset.i); }, 480); }, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(ev => addEventListener(ev, () => clearTimeout(pressT), { passive: true }));
+  addEventListener('contextmenu', e => { if (e.target.closest('.tile') && matchMedia('(hover:none)').matches) e.preventDefault(); });
+
   // ---------- Wire up ----------
   function wire() {
     document.addEventListener('click', e => {
       const mb = e.target.closest('[data-mb]'); if (mb) { mb.setAttribute('aria-pressed', mb.getAttribute('aria-pressed') !== 'true'); return syncMaybe(); }
       if (e.target.closest('#maybe-no')) { $('#maybe').hidden = true; return; }
       if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []); $$('#maybe-row .mb[aria-pressed="true"]').forEach(b => set.add(+b.dataset.mb)); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace); }
+      if (e.target.closest('[data-sel-go]')) return selOn ? selEnd() : selStart();
+      if (e.target.closest('#sel-x')) return selEnd();
+      if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return set.length <= 3 ? saveFew(set) : openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
+      if (selOn) { const st = e.target.closest('.tile'); if (st) { e.preventDefault(); if (pressed) { pressed = false; return; } return selToggle(+st.dataset.i); } }
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
       const t = e.target.closest('.tile'); if (t) return open(items[+t.dataset.i]);
-      const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
+      const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = bursts((filtered || items).filter(i => i.occ === o && i.k === 'p')); if (src.length) { open(src[0], src); play(); } return; }
       const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
       const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
-      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); return showSet(new Set(people[+p.dataset.person].items), 'me', p.querySelector('.ring').getAttribute('style')); }
+      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; return showSet(new Set(pp.items), 'me', p.querySelector('.ring').getAttribute('style'), pp.name || 'Family'); }
+      if (e.target.closest('[data-mine-close]')) { clearFound(); return $('#find').scrollIntoView({ behavior: 'smooth' }); }
+      if (e.target.closest('[data-mine-dl]')) return $('#found-dl').click();
+      if (e.target.closest('[data-mine-play]')) { const ps = filtered.filter(i => i.k === 'p'); if (ps.length) { open(ps[0], ps); play(); } return; }
+      const mj = e.target.closest('[data-mine-jump]'); if (mj) { e.preventDefault(); const el = document.getElementById('mine-' + mj.dataset.mineJump); scrollTo({ top: el.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' }); return; }
       if (e.target.closest('[data-days-close]')) { hideDays(); return $('#celebrations').scrollIntoView({ behavior: 'smooth' }); }
       if (e.target.closest('[data-album]')) {
         // Album mode: every celebration in order, best moments first, as a slow slideshow.
@@ -579,8 +660,27 @@
     $('#v-prev').onclick = () => { stop(); go(-1); }; $('#v-next').onclick = () => { stop(); go(1); };
     $('[data-v-close]').onclick = close;
     $('#v-play').onclick = () => playing ? stop() : play();
+    // Full screen: the whole viewer fills the screen; the slideshow line hides there.
+    const fsOk = !!(V.requestFullscreen || V.webkitRequestFullscreen), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    pseudo = false; // phones without the full screen API (iPhone): the viewer already fills the screen, so just hide the extras
+    $('#v-full').onclick = () => { if (!fsOk) { pseudo = !pseudo; V.classList.toggle('chrome-off', pseudo); if (pseudo) toast('Tap the photo to show the buttons'); return fsSync(); } fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (V.requestFullscreen || V.webkitRequestFullscreen).call(V); };
+    const fsSync = () => { const on = !!fsEl() || pseudo || (innerHeight >= screen.height - 2 && matchMedia('(hover:hover)').matches); V.classList.toggle('is-full', on); $('#v-full span').textContent = on ? 'Exit full screen' : 'Full screen'; };
+    addEventListener('resize', fsSync); document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+    $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
+    // 1-3 photos: save them as photos (share sheet on phones, plain files on computers), no zip.
+    saveFew = async set => {
+      const btn = $('#sel-dl'); btn.disabled = true;
+      try {
+        const files = [];
+        for (const it of set) { toast(set.length > 1 ? `Preparing ${files.length + 1} of ${set.length}…` : 'Preparing your photo…'); files.push(await branded(it)); }
+        if (matchMedia('(hover:none)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); selEnd(); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+        for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); await new Promise(r => setTimeout(r, 350)); }
+        toast(files.length > 1 ? `${files.length} photos saved to your Downloads` : 'Saved to your Downloads'); selEnd();
+      } catch { toast('Could not download. Please try again.'); }
+      finally { btn.disabled = !picked.size; }
+    };
     $('#v-dl').onclick = async e => {
       const it = list[idx];
       if (it.ph) { e.preventDefault(); return toast('Downloads start working once the real photos are in'); }
@@ -601,7 +701,27 @@
     let sx = null, sy0 = null;
     // The photo follows the finger, then glides away while the next one slides in.
     let drag = null;
-    stage.addEventListener('touchstart', e => { if (e.touches.length > 1) { sx = null; return; } sx = e.touches[0].clientX; sy0 = e.touches[0].clientY; drag = stage.querySelector('.v-slide:not(.out)'); }, { passive: true });
+    let pinch = null, pan = null, lastTap = 0, tapT = 0;
+    const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    stage.addEventListener('touchstart', e => {
+      if (e.touches.length === 2 && zEl()) { e.preventDefault(); stop(); pinch = { d: dist(e.touches), z: Z.z, x: Z.x, y: Z.y, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2, cy: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; pan = null; }
+      else if (e.touches.length === 1 && Z.z > 1) pan = { x: e.touches[0].clientX - Z.x, y: e.touches[0].clientY - Z.y, sx: e.touches[0].clientX, sy: e.touches[0].clientY };
+    }, { passive: false });
+    stage.addEventListener('touchmove', e => {
+      if (pinch && e.touches.length === 2) { e.preventDefault(); const r = zEl().getBoundingClientRect(); Z.z = Math.max(1, Math.min(4, pinch.z * dist(e.touches) / pinch.d)); const f = Z.z / pinch.z; Z.x = pinch.x * f; Z.y = pinch.y * f; zApply(); }
+      else if (pan && e.touches.length === 1) { e.preventDefault(); Z.x = e.touches[0].clientX - pan.x; Z.y = e.touches[0].clientY - pan.y; zApply(); }
+    }, { passive: false });
+    stage.addEventListener('touchend', e => {
+      if (pinch && e.touches.length < 2) { pinch = null; if (Z.z < 1.08) { Z.z = 1; Z.x = Z.y = 0; zApply(true); } return; }
+      const t = e.changedTouches[0], moved = pan && Math.hypot(t.clientX - pan.sx, t.clientY - pan.sy) > 8; pan = null;
+      if (moved || e.touches.length) return;
+      const now = Date.now();
+      if (now - lastTap < 300) { clearTimeout(tapT); lastTap = 0; zToggle(t.clientX, t.clientY); }
+      else lastTap = now;
+    });
+    stage.addEventListener('dblclick', e => { if (matchMedia('(hover:hover)').matches) { e.preventDefault(); zToggle(e.clientX, e.clientY); } });
+    stage.addEventListener('mousemove', e => { if (Z.z > 1 && matchMedia('(hover:hover)').matches) { const r = Z.el.parentElement.getBoundingClientRect(); Z.x = (r.left + r.width / 2 - e.clientX) * (Z.z - 1) * .9; Z.y = (r.top + r.height / 2 - e.clientY) * (Z.z - 1) * .9; zApply(); } });
+    stage.addEventListener('touchstart', e => { if (e.touches.length > 1 || Z.z > 1) { sx = null; return; } sx = e.touches[0].clientX; sy0 = e.touches[0].clientY; drag = stage.querySelector('.v-slide:not(.out)'); }, { passive: true });
     stage.addEventListener('touchmove', e => {
       if (sx === null || !drag || e.touches.length > 1) return; const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy0;
       if (Math.abs(dx) < Math.abs(dy)) return;
@@ -615,13 +735,14 @@
       snap(); drag = null;
       if (false) {}
       else if (dy > 90) close();
-      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else V.classList.toggle('chrome-off'); }
+      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else { clearTimeout(tapT); tapT = setTimeout(() => { if (Z.z === 1) V.classList.toggle('chrome-off'); }, 300); } }
     });
-    stage.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches && e.target === stage) close(); });
+    stage.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches && e.target === stage && Z.z === 1) close(); });
 
     addEventListener('keydown', e => {
       if (!V.hidden) { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') { stop(); go(-1); } if (e.key === 'ArrowRight') { stop(); go(1); } if (e.key === ' ') { e.preventDefault(); playing ? stop() : play(); } }
       else if (!D.hidden && e.key === 'Escape') closeDl();
+      else if (selOn && e.key === 'Escape') selEnd();
       else if (!sheet.hidden && e.key === 'Escape') closeSheet();
     });
     // Jump to a celebration without smooth-scrolling through others (their grids grow as they pass, which moved the target).

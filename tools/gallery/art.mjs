@@ -194,17 +194,21 @@ async function cutout(it, maxH) {
 }
 // Several cover pages: a couple pose cut out over blurred celebration photos; the page fades between them.
 async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
-  const cut = await cutout(coupleIt, 2600);
+  let cut;
+  const own = new URL('./cover-couple.png', import.meta.url).pathname;
+  if (!sfx && await fs.access(own).then(() => 1, () => 0)) {
+    cut = await sharp(own).modulate({ brightness: .9, saturation: .9 }).linear(.94, 4).png().toBuffer();
+  } else cut = await cutout(coupleIt, 2600);
     for (const [name, CW, CH, sides] of [[`cover-d${sfx}.jpg`, 2560, 1440, true], [`cover-m${sfx}.jpg`, 1290, 2300, false]]) {
-      const back = await sharp(await orig(backIt || coupleIt)).resize(CW, CH, { fit: 'cover' }).blur(28).modulate({ brightness: .55, saturation: .9 }).tint({ r: 120, g: 40, b: 50 }).toBuffer();
+      const back = await sharp(Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="b" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#6a1f2c"/><stop offset=".55" stop-color="#3a0f19"/><stop offset="1" stop-color="#1a0a0d"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#b)"/></svg>`)).png().toBuffer();
       const layers = [];
       if (sides && leftIt && rightIt) {
         const sw = 1100;
         for (const [it, x, fl, fr] of [[leftIt, 0, false, true], [rightIt, CW - sw, true, false]]) {
           const bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
           const img = await faceCrop(it, bx, sw, CH, { focusY: .34, fill: .5 });
-          const m = await masked(img.modulate({ brightness: .62, saturation: .85 }).blur(1.2), sw, CH, fl, fr);
-          layers.push({ input: await sharp(m).ensureAlpha(.62).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".5"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
+          const m = await masked(img.modulate({ brightness: .32, saturation: .5 }).blur(7), sw, CH, fl, fr);
+          layers.push({ input: await sharp(m).ensureAlpha(.9).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".8"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
         }
       }
       const glow = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="g" cx=".5" cy=".42" r=".42"><stop offset="0" stop-color="#e2c47c" stop-opacity=".38"/><stop offset="1" stop-color="#e2c47c" stop-opacity="0"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#g)"/></svg>`);
@@ -212,12 +216,24 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
       if (sides) { cutImg = await sharp(cut).resize({ height: Math.round(CH * .97), width: Math.round(CW * .6), fit: 'inside' }).toBuffer(); top = CH - (await sharp(cutImg).metadata()).height; }
       else {
         // Phone: the couple fills the frame from the top third, cropped below the knees like an album page.
-        const big = await sharp(cut).resize({ width: Math.round(CW * 1.12) }).toBuffer(), bm = await sharp(big).metadata();
-        top = Math.round(CH * .14);
+        const ownCut = !sfx && await fs.access(new URL('./cover-couple.png', import.meta.url).pathname).then(() => 1, () => 0);
+        const big = await sharp(cut).resize({ width: Math.round(CW * (ownCut ? .86 : 1.12)) }).toBuffer(), bm = await sharp(big).metadata();
+        top = Math.round(CH * (ownCut ? .07 : .14));
+        if (ownCut) {
+          const hh = Math.min(bm.height, CH - top) - 4;
+          const fade = Buffer.from(`<svg width="${bm.width}" height="${hh}"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="${bm.width}" height="${hh}" fill="url(#f)"/></svg>`);
+          cutImg = await sharp(await sharp(big).extract({ left: 0, top: 0, width: bm.width, height: hh }).png().toBuffer()).composite([{ input: fade, blend: 'dest-in' }]).png().toBuffer();
+        }
+        else
         cutImg = await sharp(big).extract({ left: Math.round((bm.width - CW) / 2), top: 0, width: CW, height: Math.min(bm.height, CH - top) }).toBuffer();
       }
       const cm = await sharp(cutImg).metadata();
-      layers.push({ input: glow }, { input: cutImg, left: Math.round((CW - cm.width) / 2), top });
+      const cx = Math.round((CW - cm.width) / 2);
+      if (sides) {
+        const shade = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#14060a" stop-opacity=".15"/><stop offset=".3" stop-color="#14060a" stop-opacity=".7"/><stop offset=".5" stop-color="#14060a" stop-opacity=".85"/><stop offset=".7" stop-color="#14060a" stop-opacity=".7"/><stop offset="1" stop-color="#14060a" stop-opacity=".15"/></linearGradient></defs><rect width="${CW}" height="${CH}" fill="url(#s)"/></svg>`);
+        layers.push({ input: shade });
+      }
+      layers.push({ input: glow }, { input: cutImg, left: cx, top });
       layers.push({ input: vignette(CW, CH, .5) });
       await save(sharp(back).composite(layers), name, 88);
     }
@@ -238,6 +254,12 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
 }
 
 // ---------- face rings: each person's best smiling photo ----------
+if (process.env.NOFACES) {
+  const old = JSON.parse(await fs.readFile(path.join(OUT, 'art.json'), 'utf8').catch(() => '{}'));
+  manifest.faces = old.faces || [];
+  await fs.writeFile(path.join(OUT, 'art.json'), JSON.stringify(manifest));
+  console.log('faces kept'); process.exit(0);
+}
 const modelDir = path.join(path.dirname(new URL(import.meta.resolve('@vladmandic/face-api/package.json')).pathname), 'model');
 for (const n of ['ssdMobilenetv1', 'faceLandmark68Net', 'faceRecognitionNet', 'faceExpressionNet']) await faceapi.nets[n].loadFromDisk(modelDir);
 async function smiles(it) {

@@ -2,24 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" type="image/png" href="../art/favicon.png">
+<link rel="apple-touch-icon" href="../art/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pulkit &amp; Varsha · Wedding Memories</title>
-<meta name="description" content="Photos and videos from the wedding of Pulkit &amp; Varsha, 2 December 2026.">
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#1a0a0d">
-<meta property="og:title" content="Pulkit &amp; Varsha · Wedding Memories">
-<meta property="og:description" content="Haldi, Mehndi, Lagan, the Wedding and Sangeet. Find every photo you are in.">
+<script>if (/^#zip=/.test(location.hash)) document.documentElement.classList.add('get-only');</script>
+<meta property="og:title" content="Pulkit &amp; Varsha · The Wedding Album">
+<meta property="og:description" content="Every photo from Haldi to Sangeet. Find yours with one selfie.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://wedding-invitation.haritt.com/photos/">
-<meta property="og:image" content="https://wedding-invitation.haritt.com/photos/og.jpg">
+<meta property="og:url" content="https://pulkitvarsha.haritt.com/">
+<meta property="og:image" content="https://pulkitvarsha.haritt.com/story/og.jpg?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Photos and videos from the wedding of Pulkit &amp; Varsha, 2 December 2026.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a0a0d">
 <link rel="preconnect" href="https://media.haritt.com">
 <link rel="preload" href="../fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="photos.css?v=28">
-<script defer src="data.js?v=28"></script>
-<script defer src="photos.js?v=28"></script>
+<link rel="stylesheet" href="photos.css?v=47">
+<script defer src="data.js?v=47"></script>
+<script defer src="music.js?v=47"></script>
+<script defer src="photos.js?v=47"></script>
+<script type="speculationrules">{"prerender":[{"source":"list","urls":["../story/"],"eagerness":"moderate"}]}</script>
+<style>@view-transition{navigation:auto}</style>
 </head>
 <body class="loading">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -43,9 +49,10 @@
 
 <div class="loader" aria-hidden="true"><span class="flame"></span></div>
 
-<a class="top-mark" href="https://developers.haritt.com/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span></span></a>
+<a class="top-mark" href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span></span></a>
 
 <header class="cover" id="top">
+  <nav class="vtabs" aria-label="Pages"><a href="../story/">Invitation</a><a class="on" href="./" aria-current="page">Album</a></nav>
   <div class="cover-media" id="cover"></div>
   <div class="cover-shade"></div>
   <div class="cover-text">
@@ -86,7 +93,7 @@
   <div class="chapters" id="chapters"></div>
 </section>
 
-<nav class="occ-nav" id="occ-nav" aria-label="Jump to a celebration"><div class="occ-in"><div class="occ-track" id="occ-track"></div><a class="nav-mark" href="https://developers.haritt.com/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span class="flame"></span></a></div></nav>
+<nav class="occ-nav" id="occ-nav" aria-label="Jump to a celebration"><div class="occ-in"><div class="occ-track" id="occ-track"></div><a class="nav-mark" href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span class="flame"></span></a></div></nav>
 
 <div class="maybe" id="maybe" hidden>
   <div class="maybe-in">
@@ -111,8 +118,8 @@
   <p class="thanks">Thank you for being part of the celebration.</p>
   <p class="names">Pulkit &amp; Varsha</p>
   <div class="credit">
-    <a class="credit-logo" href="https://developers.haritt.com/" target="_blank" rel="noopener" aria-label="Haritt Developers"><img src="../art/hd-flame-gold.png" alt="" width="20" height="30"></a>
-    <span class="credit-t"><span><span class="credit-by">Crafted by</span> <a class="credit-name" href="https://developers.haritt.com/" target="_blank" rel="noopener">HARITT DEVELOPERS</a></span><span class="credit-venture">a <a href="https://haritt.com/" target="_blank" rel="noopener">Haritt Group</a> venture</span></span>
+    <a class="credit-logo" href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener" aria-label="Haritt Developers"><img src="../art/hd-flame-gold.png" alt="" width="20" height="30"></a>
+    <span class="credit-t"><span><span class="credit-by">Crafted by</span> <a class="credit-name" href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener">HARITT DEVELOPERS</a></span><span class="credit-venture">a <a href="https://haritt.com/" target="_blank" rel="noopener">Haritt Group</a> venture</span></span>
   </div>
 </footer>
 
@@ -159,8 +166,11 @@
     <button class="v-act" type="button" id="v-fav" aria-pressed="false"><svg><use href="#i-heart"/></svg><span>Favourite</span></button>
     <button class="v-act" type="button" id="v-share"><svg><use href="#i-share"/></svg><span>Share</span></button>
     <button class="v-act" type="button" id="v-play"><svg><use href="#i-show"/></svg><span>Slideshow</span></button>
+    <button class="v-act" type="button" id="v-music" aria-pressed="true" hidden><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Music on</span></button>
+    <button class="v-act" type="button" id="v-full"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Full screen</span></button>
   </div>
 </div>
+<div class="selbar" id="selbar" hidden role="toolbar" aria-label="Selected photos"><button type="button" id="sel-x" aria-label="Cancel selection"><svg><use href="#i-x"/></svg></button><span id="sel-n" aria-live="polite">Tap photos to select</span><button type="button" id="sel-dl" disabled><svg><use href="#i-down"/></svg>Download</button></div>
 <button class="fav-pill" type="button" id="fav-pill" hidden><svg><use href="#i-heart"/></svg><span>Favourites</span><b id="fav-count">0</b></button>
 
 <div class="sheet-wrap" id="dl" hidden>
@@ -177,7 +187,7 @@
       <form class="mail-form" id="dl-mail" novalidate>
         <p class="or"><span>or get the link by email</span></p>
         <div class="mail-row"><input type="email" id="dl-email" placeholder="Your email address" autocomplete="email" inputmode="email" required><button class="btn line" type="submit" id="dl-send"><svg><use href="#i-mail"/></svg><span>Send</span></button></div>
-        <p class="form-note" id="dl-note">Open the link later on Wi-Fi. The download starts by itself.</p>
+        <p class="form-note" id="dl-note">We will email you a link. Tap it and the zip downloads by itself.</p>
       </form>
     </div>
     <div class="step" data-dstep="busy" hidden>

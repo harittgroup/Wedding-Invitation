@@ -2,14 +2,29 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" type="image/png" href="../art/favicon.png">
+<link rel="apple-touch-icon" href="../art/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Pulkit &amp; Varsha · Our wedding story</title>
+<meta property="og:title" content="Pulkit &amp; Varsha · The Wedding Album">
+<meta property="og:description" content="Every photo from Haldi to Sangeet. Find yours with one selfie.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pulkitvarsha.haritt.com/">
+<meta property="og:image" content="https://pulkitvarsha.haritt.com/story/og.jpg?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1a0a0d">
 <link rel="preconnect" href="https://media.haritt.com">
+<link rel="preload" as="image" href="card.webp">
+<script type="speculationrules">{"prerender":[{"source":"list","urls":["../photos/"],"eagerness":"immediate"}]}</script>
+<link rel="prefetch" href="../photos/">
+<style>@view-transition{navigation:auto}</style>
 <style>
 @font-face{font-family:Cormorant;font-weight:500;font-display:swap;src:url('../fonts/cormorant-garamond-latin-500-normal.woff2')}
 @font-face{font-family:Cormorant;font-weight:600;font-style:italic;font-display:swap;src:url('../fonts/cormorant-garamond-latin-600-italic.woff2')}
+@font-face{font-family:Hand;font-weight:500;font-display:swap;src:url('../fonts/caveat-latin-500-normal.woff2')}
 @font-face{font-family:Mont;font-weight:500;font-display:swap;src:url('../fonts/montserrat-latin-500-normal.woff2')}
 @font-face{font-family:Mont;font-weight:600;font-display:swap;src:url('../fonts/montserrat-latin-600-normal.woff2')}
 :root{--wine:#7a1a2c;--night:#1a0a0d;--ink:#392b2a;--gold:#b98f3e;--gold-l:#e2c47c;--cream:#fbe9bd;--ivory:#f8edd6;--muted:#75604f;--serif:Cormorant,Georgia,serif;--sans:Mont,system-ui,sans-serif;--ease:cubic-bezier(.16,1,.3,1)}
@@ -18,13 +33,13 @@ html{scroll-behavior:smooth}
 body{margin:0;color:var(--ink);font:15px/1.6 var(--sans);background:var(--ivory);overflow-x:hidden}
 a{color:inherit}
 /* Top tabs */
-.tabs{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;translate:-50% 0;z-index:20;display:flex;gap:2px;padding:5px;border-radius:999px;background:#1a0a0d8c;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #e2c47c44}
+.tabs{position:absolute;top:max(30px,calc(env(safe-area-inset-top) + 14px));left:50%;translate:-50% 0;z-index:20;display:flex;gap:2px;padding:5px;border-radius:999px;background:#1a0a0d8c;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #e2c47c44}
 .tabs a{padding:9px 20px;border-radius:999px;text-decoration:none;font-weight:600;font-size:14px;color:#f1dcae}
 .tabs a.on{background:linear-gradient(180deg,#f0d48e,#c99c46);color:#2a1408}
 /* Hero: the invitation */
 .hero{position:relative;min-height:100svh;display:grid;place-items:center;padding:110px 20px 70px;background:radial-gradient(120% 80% at 50% 30%,#4a1220,var(--night));color:#fff7e6;overflow:hidden;text-align:center}
 .hero::after{content:"";position:absolute;inset:14px;border:1px solid #e2c47c44;pointer-events:none}
-.card3d{width:min(560px,88vw);aspect-ratio:1221/824;background-size:contain!important;background-repeat:no-repeat!important;margin:0 auto 34px;border-radius:6px;background:#fff center/cover;box-shadow:0 40px 80px -30px #000,0 0 0 1px #e2c47c55;transform:perspective(1200px) rotateY(-14deg) rotateX(6deg);animation:float 7s ease-in-out infinite}
+.card3d{width:min(560px,88vw);aspect-ratio:1221/824;background-size:contain!important;background-repeat:no-repeat!important;margin:0 auto 34px;border-radius:6px;background:transparent center/cover;box-shadow:0 40px 80px -30px #000,0 0 0 1px #e2c47c55;transform:perspective(1200px) rotateY(-14deg) rotateX(6deg);animation:float 7s ease-in-out infinite}
 @keyframes float{50%{transform:perspective(1200px) rotateY(-8deg) rotateX(3deg) translateY(-10px)}}
 .kick{font:600 12px/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--gold-l)}
 .hero h1{font:500 clamp(48px,8vw,96px)/1 var(--serif);margin:14px 0 8px;text-shadow:0 4px 30px #000a}
@@ -61,14 +76,26 @@ a{color:inherit}
   .step::before{left:22px;top:12px}.txt,.step:nth-child(even) .txt{text-align:left;order:0}
   .pics{height:300px}
 }
+/* Images appear only once fully loaded: no white boxes while loading */
+.card3d{position:relative;container-type:inline-size}
+.hero .note{margin:0;font:500 3.3cqw/1 Hand,cursive;color:#7a1a2c}
+.note span{position:absolute;white-space:nowrap;transform:translateY(-100%) rotate(-1deg);padding-bottom:.25cqw}
+.note span:nth-child(1){left:57.5%;top:51.4%}.note span:nth-child(2){left:63.5%;top:58.7%}.note span:nth-child(3){left:69.5%;top:65.6%}
+.card3d{opacity:0;transition:opacity 1s var(--ease)}.card3d.in{opacity:1}
+.pics span{opacity:0;transition:opacity .8s var(--ease)}.pics span.in{opacity:1}
 @media (prefers-reduced-motion:reduce){.step{opacity:1;transform:none;transition:none}.card3d{animation:none}}
+
+/* Pill sits in the top-left corner, inside the frame, away from faces */
+.vtabs,.tabs{top:max(30px,calc(env(safe-area-inset-top) + 16px))!important;left:32px!important;translate:none!important;padding:4px!important}
+.vtabs a,.tabs a{padding:8px 16px!important;font-size:13px!important}
+@media (max-width:600px){.vtabs,.tabs{left:26px!important;top:max(26px,calc(env(safe-area-inset-top) + 12px))!important}}
 </style>
 </head>
 <body>
 <nav class="tabs"><a class="on" href="#">Invitation</a><a href="../photos/">Album</a></nav>
 <header class="hero">
   <div>
-    <div class="card3d" style="background-image:url(../first-page.png)"></div>
+    <div class="card3d" data-bg="card.webp"><p class="note" aria-label="Dear family and friends, thank you for being part of our story."><span>Dear family &amp; friends,</span><span>thank you for being</span><span>part of our story.</span></p></div>
     <span class="kick">Our wedding story</span>
     <h1>Pulkit <em>&amp;</em> Varsha</h1>
     <p>2 December 2026 · Bharatpur</p>
@@ -82,9 +109,10 @@ a{color:inherit}
   <p>Every photo and video from all the celebrations, in one album.</p>
   <a class="btn" href="../photos/">Open the album</a>
 </section>
-<p class="credit">Crafted by <a href="https://developers.haritt.com/" target="_blank" rel="noopener">Haritt Developers</a></p>
+<p class="credit">Crafted by <a href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener">Haritt Developers</a></p>
 <script src="../photos/data.js"></script>
 <script>
+{ const el = document.querySelector('.card3d'), im = new Image(); im.onload = () => { el.style.backgroundImage = `url("${im.src}")`; el.classList.add('in'); }; im.src = el.dataset.bg; }
 (async () => {
   const G = window.GALLERY, EDGE = 'https://media.haritt.com';
   // Photos per celebration: Pulkit and Varsha first, with family around them; three different moments.
@@ -102,13 +130,14 @@ a{color:inherit}
   const pic = id => `background-image:url(${EDGE}/img/${id}/w800)`;
   const fmt = d => new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   const steps = [
-    { when: 'November 2026', name: 'The cards were made', line: 'One card, designed by hand for the family.', imgs: ['../first-page.png'], card: true },
-    { when: 'Late November', name: 'A card for every guest', line: 'Each name written in, and delivered to every home.', imgs: ['./card-named.jpg'], card: true },
+    { when: 'November 2026', name: 'The cards were made', line: 'One card, designed by hand for the family.', imgs: ['./card.webp'], card: true },
+    { when: 'Late November', name: 'A card for every guest', line: 'Each name written in, and delivered to every home.', imgs: ['./card-named.webp'], card: true },
     ...[...G.occasions].filter(o => o.id !== 'more').sort((a, b) => a.from.localeCompare(b.from)).map(o => ({ when: fmt(o.from), name: o.name, line: o.line, acc: o.theme?.acc, imgs: pick3(o) }))
   ];
   document.getElementById('story').innerHTML = steps.map(s => `<article class="step"${s.acc ? ` style="--acc:${s.acc}"` : ''}>
     <div class="txt"><span class="when">${s.when}</span><h2>${s.name}</h2><p>${s.line}</p></div>
-    <div class="pics${s.card ? ' card' : ''}">${s.imgs.map(i => `<span style="${i.includes('/') ? `background-image:url(${i})` : pic(i)}"></span>`).join('')}</div></article>`).join('');
+    <div class="pics${s.card ? ' card' : ''}">${s.imgs.map(i => `<span data-bg="${i.includes('/') ? i : `${EDGE}/img/${i}/w800`}"></span>`).join('')}</div></article>`).join('');
+  document.querySelectorAll('[data-bg]').forEach(el => { const im = new Image(); im.onload = () => { el.style.backgroundImage = `url("${im.src}")`; el.classList.add('in'); }; im.src = el.dataset.bg; });
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
   document.querySelectorAll('.step').forEach(s => io.observe(s));
 })();
