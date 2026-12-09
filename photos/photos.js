@@ -550,14 +550,32 @@
       const me = await Arc.selfie(im);
       if (!me) return none("We couldn't see a face", 'Try again in good light, looking straight at the camera.');
       note(`Checking ${items.length} photos…`, 82);
-      const best = new Map();
+      // 1) score every face against the selfie
+      const sc = new Float32Array(D.n);
+      for (let j = 0; j < D.n; j++) {
+        let s = -1; for (const q of me.prints) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * q[k]; s = Math.max(s, d / D.norm[j]); }
+        sc[j] = s;
+      }
+      // 2) the surest matches form this person's average face; scoring against it finds the photos one selfie misses
+      //    (side angles, other light) and drops look-alikes. Offline check: clear gap between ~0.45 and ~0.55 for both Pulkit and Varsha.
+      let seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= .5) seeds.push(j);
+      if (seeds.length < 3) { seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= SURE) seeds.push(j); }
+      let cs = null;
+      if (seeds.length >= 3) {
+        const c = new Float32Array(512); for (const j of seeds) for (let k = 0, o = j * 512; k < 512; k++) c[k] += D.P[o + k] / D.norm[j];
+        let m = 0; for (let k = 0; k < 512; k++) m += c[k] * c[k]; m = Math.sqrt(m) || 1;
+        cs = new Float32Array(D.n); for (let j = 0; j < D.n; j++) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * c[k]; cs[j] = d / m / D.norm[j]; }
+      }
+      const best = new Map(), sure = new Set();
       for (let j = 0; j < D.n; j++) {
         const i = D.item[j]; if (i < 0 || items[i].hide) continue;
-        let s = -1; for (const q of me.prints) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * q[k]; s = Math.max(s, d / D.norm[j]); }
-        if (s > (best.get(i) ?? -1)) best.set(i, s);
+        const ok = cs ? (cs[j] >= .55 || (sc[j] >= SURE && cs[j] >= .45)) : sc[j] >= SURE;
+        const v = cs ? Math.max(cs[j], sc[j]) : sc[j];
+        if (ok) sure.add(i);
+        if (v > (best.get(i) ?? -1)) best.set(i, v);
       }
-      const hit = new Set(), maybe = [];
-      best.forEach((s, i) => { if (s >= SURE) hit.add(i); else if (s >= MAYBE) maybe.push([s, i]); });
+      const hit = new Set(sure), maybe = [];
+      best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .42 : MAYBE)) maybe.push([v, i]); });
       note('Done', 100);
       maybe.sort((a, b) => b[0] - a[0]);
       if (!hit.size && !maybe.length) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
