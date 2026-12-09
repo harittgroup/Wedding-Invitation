@@ -120,7 +120,16 @@ for (const o of G.occasions) {
   } else pick = best(list.filter(it => !used.has(it.id)), 3);
   if (!pick.length) continue;
   pick.forEach(p => used.add(p.id));
-  const cp = pick[1] || pick[0], card = await save((await faceCrop(cp, boxesOf(cp).length ? boxesOf(cp) : allBoxes(cp), 900, 1290, { focusY: .34, fill: .3 })).composite([{ input: vignette(900, 1290, .35) }]), `card-${o.id}.jpg`);
+  const cp = pick[1] || pick[0], cbx = boxesOf(cp).length ? boxesOf(cp) : allBoxes(cp);
+  let cardImg;
+  const span = cbx.length ? Math.max(...cbx.map(b => b[0] + b[2])) - Math.min(...cbx.map(b => b[0])) : 0, cm_ = await sharp(await orig(cp)).metadata();
+  if (span * cm_.width > cm_.height * (900 / 1290) * 0.85) {
+    // Wide group in a tall card: the whole photo framed over a soft blurred copy of itself, like an album page.
+    const bg = await grade(sharp(await orig(cp)).resize(900, 1290, { fit: 'cover' }).blur(30).modulate({ brightness: .6 })).toBuffer();
+    const fg = await grade(sharp(await orig(cp)).resize({ width: 860, height: 900, fit: 'inside' })).toBuffer(), fm = await sharp(fg).metadata();
+    cardImg = sharp(bg).composite([{ input: fg, left: Math.round((900 - fm.width) / 2), top: Math.round(1290 * .3 - fm.height / 2 + 120) }]);
+  } else cardImg = await faceCrop(cp, cbx, 900, 1290, { focusY: .34, fill: .3 });
+  const card = await save(sharp(await cardImg.toBuffer()).composite([{ input: vignette(900, 1290, .35) }]), `card-${o.id}.jpg`);
   // Banner (desktop): text side on the left in deep wine, the moments on the right melting into it.
   const BW = 2400, BH = 900, PX = 860, PW = BW - PX;
   const parts = [[PX - 260, PW + 260, true, false]]; // one clean photo, no ghosted overlaps
@@ -226,7 +235,7 @@ async function bestFace(key, name, list, ref) {
     if (!top || s > top.s) top = { s, it, f };
   }
   if (!top) return;
-  const img = await faceCrop(top.it, [top.f.box], 480, 480, { focusY: .46, fill: .5 });
+  const img = await faceCrop(top.it, [top.f.box], 480, 480, { focusY: .46, fill: .7 });
   manifest.faces.push({ key, name, img: await save(img, `face-${key}.jpg`, 88), items: list.map(it => it.i) });
   console.log(`FACE ${key}: ${top.it.n} happy ${top.f.happy.toFixed(2)}`);
 }
