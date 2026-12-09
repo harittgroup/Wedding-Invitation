@@ -58,6 +58,23 @@ const enc = desc => Buffer.from(Int8Array.from(desc, q).buffer).toString('base64
 const dec = b64 => Float32Array.from(new Int8Array(Buffer.from(b64, 'base64')), v => v / 400);
 const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s); };
 
+// Colour layout of a photo (clothes, decor, light): 2x2 regions x 24-bin HSV histogram, as 96 bytes.
+async function feature(buf) {
+  const { data } = await sharp(buf).resize(48, 48, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const h = new Float32Array(96);
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
+    const i = (y * 48 + x) * 3, r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let hue = 0; if (d) hue = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    const sat = mx ? d / mx : 0;
+    const bin = sat < .18 ? (mx < .35 ? 0 : mx < .7 ? 1 : 2) : 3 + Math.min(20, Math.floor(hue / 6 * 21));
+    h[((y >= 24) * 2 + (x >= 24)) * 24 + bin]++;
+  }
+  return Buffer.from(Uint8Array.from(h, v => Math.min(255, Math.round(Math.sqrt(v / 576) * 255)))).toString('base64');
+}
+const fdist = (a, b) => { const x = Buffer.from(a, 'base64'), y = Buffer.from(b, 'base64'); let s = 0; for (let i = 0; i < 96; i++) s += (x[i] - y[i]) ** 2; return s; };
+const num = it => { const m = /^(IMG|DSC|PXL|VID)[_-]?(\d{3,})/i.exec(it.n); return m ? [m[1].toUpperCase(), +m[2]] : null; };
+
 async function main() {
   const modelDir = path.join(path.dirname(new URL(import.meta.resolve('@vladmandic/face-api/package.json')).pathname), 'model');
   await faceapi.nets.ssdMobilenetv1.loadFromDisk(modelDir);
@@ -73,6 +90,9 @@ async function main() {
   console.log(`Found ${files.length} media files`);
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'gal-'));
   const got = [], byId = {}, thumbs = {};
+  const G = {}; new Function('window', await fs.readFile(path.join(ROOT, 'data.js'), 'utf8'))(G);
+  const OCC = G.GALLERY.occasions, SKIP = G.GALLERY.skip || [];
+  const feats = JSON.parse(await fs.readFile(path.join(ROOT, 'feat.json'), 'utf8').catch(() => '{}'));
 
   let lock = Promise.resolve();
   const serial = fn => { const p = lock.then(fn); lock = p.catch(() => {}); return p; };   // one face scan at a time
@@ -91,6 +111,7 @@ async function main() {
         const w = swap ? meta.height : meta.width, h = swap ? meta.width : meta.height;
         const small = await img.clone().resize(1280, 1280, { fit: 'inside' }).jpeg({ quality: 88 }).toBuffer();
         thumbs[f.id] = await sharp(small).resize(260, 260, { fit: 'cover' }).jpeg({ quality: 70 }).toBuffer();
+        feats[f.id] = await feature(small);
         const fcs = await serial(async () => {
           tf.engine().startScope();
           try {
@@ -154,10 +175,33 @@ async function main() {
     }
   }));
   if (stopped) console.log(`Time budget reached: ${todo.length - done} files left for the next run`);
+  const need = got.filter(it => !feats[it.id]); let ni = 0;
+  console.log(`Colour prints needed for ${need.length} items`);
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (ni < need.length) {
+      const it = need[ni++];
+      try { const r = await get(`https://lh3.googleusercontent.com/d/${it.id}=w160`); feats[it.id] = await feature(Buffer.from(await r.arrayBuffer())); } catch {}
+    }
+  }));
   await save(true);
 
   async function save(final) {
   const items = [...got].sort((a, b) => (a.t || '9').localeCompare(b.t || '9') || a.n.localeCompare(b.n));
+  // Best guess of the function for items without a camera time: nearest shot number from the same phone, else colour match.
+  const occOf = t => t && !SKIP.some(([a, b]) => t >= a && t < b) ? OCC.find(o => t >= o.from && t < o.to)?.id : undefined;
+  const known = items.filter(it => it.t && num(it)).map(it => [...num(it), it.t]);
+  const ref = items.filter(it => occOf(it.t) && feats[it.id]).map(it => [feats[it.id], occOf(it.t)]);
+  for (const it of items) {
+    delete it.g;
+    if (it.t) continue;
+    const k = num(it);
+    if (k) { let best = null, bd = 40; for (const [p, n, t] of known) if (p === k[0] && Math.abs(n - k[1]) < bd) { bd = Math.abs(n - k[1]); best = t; } if (best && occOf(best)) { it.g = occOf(best); continue; } }
+    if (!feats[it.id] || ref.length < 20) continue;
+    const near = ref.map(([f, o]) => [fdist(feats[it.id], f), o]).sort((a, b) => a[0] - b[0]).slice(0, 9);
+    const votes = {}; near.forEach(([, o], i) => votes[o] = (votes[o] || 0) + (9 - i));
+    const [top, sc] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+    if (sc >= 45 * 0.6) it.g = top;   // clear majority only; the rest stays for manual sorting
+  }
   const pos = new Map(items.map((it, i) => [it.id, i]));
 
   // Group faces into people (greedy centroid clustering).
@@ -181,9 +225,10 @@ async function main() {
   const cover = (await fs.readFile(path.join(ROOT, 'data.js'), 'utf8').catch(() => '')).match(/cover:\s*"([-\w]{20,})"/)?.[1] || pick?.id;
   await fs.writeFile(path.join(ROOT, 'index.json'), JSON.stringify({ folder: FOLDER, generated: new Date().toISOString(), cover, items, people }));
   await fs.writeFile(path.join(ROOT, 'faces.json'), JSON.stringify({ byId }));
+  await fs.writeFile(path.join(ROOT, 'feat.json'), JSON.stringify(feats));
   console.log(`Wrote ${items.length} items, ${all.length} faces, ${people.length} people`);
   if (!final) {
-    if (process.env.CHECKPOINT) await run('sh', ['-c', 'cd ../.. && git add photos/index.json photos/faces.json && (git diff --cached --quiet || git commit -qm "Update wedding photo index (progress)") && (git pull --rebase -q || true) && git push -q']).then(() => console.log('Progress saved')).catch(e => console.warn('Progress push failed', e.message));
+    if (process.env.CHECKPOINT) await run('sh', ['-c', 'cd ../.. && git add photos/index.json photos/faces.json photos/feat.json && (git diff --cached --quiet || git commit -qm "Update wedding photo index (progress)") && (git pull --rebase -q || true) && git push -q']).then(() => console.log('Progress saved')).catch(e => console.warn('Progress push failed', e.message));
     return;
   }
 

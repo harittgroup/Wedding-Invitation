@@ -55,7 +55,7 @@ jobs:
         run: |
           git config user.name "HV Verse"
           git config user.email "noreply@thehvverse.com"
-          git add photos/index.json photos/faces.json; [ -f photos/og.jpg ] && git add photos/og.jpg
+          git add photos/index.json photos/faces.json photos/feat.json; [ -f photos/og.jpg ] && git add photos/og.jpg
           git diff --cached --quiet || git commit -m "Update wedding photo index"
           git pull --rebase -q || true
           git push

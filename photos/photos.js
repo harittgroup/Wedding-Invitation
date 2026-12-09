@@ -36,7 +36,7 @@
     }
     items.forEach(it => {
       if (it.hide) return;
-      const o = (it.pick && occs.find(o => o.id === it.pick)) || occs.find(o => it.t && o.from && it.t >= o.from && it.t < o.to) || more();
+      const o = (it.pick && occs.find(o => o.id === it.pick)) || occs.find(o => it.t && o.from && it.t >= o.from && it.t < o.to) || (it.g && occs.find(o => o.id === it.g)) || more();
       o.items.push(it); it.occ = o;
     });
     people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
