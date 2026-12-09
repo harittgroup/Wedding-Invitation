@@ -153,7 +153,7 @@ if (process.env.CAND) {
   await sharp({ create: { width: 8 * 304, height: Math.ceil(tiles.length / 8) * 224, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 78 }).toFile(path.join(TMP, 'sheet.jpg'));
   console.log('CANDS ' + names.join('|'));
   console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64').match(/.{1,6000}/g).join('\n')); console.log('SHEET-END');
-  process.exit(0);
+  await new Promise(r => process.stdout.write('\n', r)); process.exit(0);
 }
 
 // ---------- cover: couple cut-out over a soft, blurred celebration ----------
