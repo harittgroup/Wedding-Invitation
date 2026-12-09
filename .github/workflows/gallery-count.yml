@@ -1,0 +1,28 @@
+name: Count Drive photos
+
+on: workflow_dispatch
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Count
+        run: |
+          cat > c.mjs <<'JS'
+          const get = async u => { for (let i = 0; i < 5; i++) { const r = await fetch(u); if (r.ok) return r; await new Promise(s => setTimeout(s, 1500)); } throw new Error(u); };
+          async function list(id) {
+            const html = await (await get(`https://drive.google.com/embeddedfolderview?id=${id}`)).text();
+            const out = [];
+            for (const [, fid, href, name] of html.matchAll(/id="entry-([-\w]+)"[\s\S]*?href="([^"]+)"[\s\S]*?class="flip-entry-title">([^<]*)</g))
+              href.includes('/folders/') ? out.push(...await list(fid)) : out.push(name);
+            return out;
+          }
+          const all = await list('1ZrsnhHCAJP08FcOdIJYV5F7tlgDmsSTc');
+          const p = all.filter(n => /\.(jpe?g|png|webp|heic|heif)$/i.test(n)).length, v = all.filter(n => /\.(mov|mp4|m4v|3gp|avi|mkv)$/i.test(n)).length;
+          console.log(`::notice::Drive has ${all.length} files: ${p} photos, ${v} videos, ${all.length - p - v} other`);
+          JS
+          node c.mjs
