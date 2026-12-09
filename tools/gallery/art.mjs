@@ -176,7 +176,14 @@ async function cutout(it, maxH) {
 }
 // Several cover pages: a couple pose cut out over blurred celebration photos; the page fades between them.
 async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
-  const cut = await cutout(coupleIt, 2600);
+  let cut;
+  const own = new URL('./cover-couple.png', import.meta.url).pathname;
+  if (!sfx && await fs.access(own).then(() => 1, () => 0)) {
+    const src = path.join(TMP, 'own-src.jpg'), dst = path.join(TMP, 'own-cut.png');
+    await sharp(own).jpeg({ quality: 96 }).toFile(src);
+    await run('rembg', ['i', '-m', 'isnet-general-use', src, dst], { timeout: 600e3 });
+    cut = await sharp(dst).modulate({ brightness: .9, saturation: .9 }).linear(.94, 4).png().toBuffer();
+  } else cut = await cutout(coupleIt, 2600);
     for (const [name, CW, CH, sides] of [[`cover-d${sfx}.jpg`, 2560, 1440, true], [`cover-m${sfx}.jpg`, 1290, 2300, false]]) {
       const back = await sharp(Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="b" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#6a1f2c"/><stop offset=".55" stop-color="#3a0f19"/><stop offset="1" stop-color="#1a0a0d"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#b)"/></svg>`)).png().toBuffer();
       const layers = [];
@@ -185,8 +192,8 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
         for (const [it, x, fl, fr] of [[leftIt, 0, false, true], [rightIt, CW - sw, true, false]]) {
           const bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
           const img = await faceCrop(it, bx, sw, CH, { focusY: .34, fill: .5 });
-          const m = await masked(img.modulate({ brightness: .82, saturation: .95 }), sw, CH, fl, fr);
-          layers.push({ input: await sharp(m).ensureAlpha(.9).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".9"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
+          const m = await masked(img.modulate({ brightness: .42, saturation: .6 }).blur(3.5), sw, CH, fl, fr);
+          layers.push({ input: await sharp(m).ensureAlpha(.9).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".8"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
         }
       }
       const glow = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="g" cx=".5" cy=".42" r=".42"><stop offset="0" stop-color="#e2c47c" stop-opacity=".38"/><stop offset="1" stop-color="#e2c47c" stop-opacity="0"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#g)"/></svg>`);
@@ -199,7 +206,15 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
         cutImg = await sharp(big).extract({ left: Math.round((bm.width - CW) / 2), top: 0, width: CW, height: Math.min(bm.height, CH - top) }).toBuffer();
       }
       const cm = await sharp(cutImg).metadata();
-      layers.push({ input: glow }, { input: cutImg, left: Math.round((CW - cm.width) / 2), top });
+      const cx = Math.round((CW - cm.width) / 2);
+      if (sides) {
+        const shade = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#14060a" stop-opacity=".15"/><stop offset=".3" stop-color="#14060a" stop-opacity=".7"/><stop offset=".5" stop-color="#14060a" stop-opacity=".85"/><stop offset=".7" stop-color="#14060a" stop-opacity=".7"/><stop offset="1" stop-color="#14060a" stop-opacity=".15"/></linearGradient></defs><rect width="${CW}" height="${CH}" fill="url(#s)"/></svg>`);
+        layers.push({ input: shade });
+        const halo = await sharp(cutImg).ensureAlpha().extractChannel('alpha').blur(60).toBuffer();
+        const dark = await sharp({ create: { width: cm.width, height: cm.height, channels: 3, background: '#0c0306' } }).joinChannel(await sharp(halo).linear(.75, 0).toBuffer()).png().toBuffer();
+        layers.push({ input: dark, left: cx, top });
+      }
+      layers.push({ input: glow }, { input: cutImg, left: cx, top });
       layers.push({ input: vignette(CW, CH, .5) });
       await save(sharp(back).composite(layers), name, 88);
     }
