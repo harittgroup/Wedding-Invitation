@@ -180,13 +180,13 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
     for (const [name, CW, CH, sides] of [[`cover-d${sfx}.jpg`, 2560, 1440, true], [`cover-m${sfx}.jpg`, 1290, 2300, false]]) {
       const back = await sharp(Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="b" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#6a1f2c"/><stop offset=".55" stop-color="#3a0f19"/><stop offset="1" stop-color="#1a0a0d"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#b)"/></svg>`)).png().toBuffer();
       const layers = [];
-      if (false && sides && leftIt && rightIt) {
+      if (sides && leftIt && rightIt) {
         const sw = 1100;
         for (const [it, x, fl, fr] of [[leftIt, 0, false, true], [rightIt, CW - sw, true, false]]) {
           const bx = boxesOf(it).length ? boxesOf(it) : allBoxes(it);
           const img = await faceCrop(it, bx, sw, CH, { focusY: .34, fill: .5 });
-          const m = await masked(img.modulate({ brightness: .62, saturation: .85 }).blur(1.2), sw, CH, fl, fr);
-          layers.push({ input: await sharp(m).ensureAlpha(.62).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".5"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
+          const m = await masked(img.modulate({ brightness: .82, saturation: .95 }), sw, CH, fl, fr);
+          layers.push({ input: await sharp(m).ensureAlpha(.9).composite([{ input: Buffer.from(`<svg width="${sw}" height="${CH}"><rect width="${sw}" height="${CH}" fill="#fff" fill-opacity=".9"/></svg>`), blend: 'dest-in' }]).png().toBuffer(), left: x, top: 0 });
         }
       }
       const glow = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="g" cx=".5" cy=".42" r=".42"><stop offset="0" stop-color="#e2c47c" stop-opacity=".38"/><stop offset="1" stop-color="#e2c47c" stop-opacity="0"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#g)"/></svg>`);
