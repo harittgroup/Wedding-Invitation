@@ -207,9 +207,6 @@ async function makeCover(coupleIt, leftIt, rightIt, backIt, sfx) {
       if (sides) {
         const shade = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#14060a" stop-opacity=".15"/><stop offset=".3" stop-color="#14060a" stop-opacity=".7"/><stop offset=".5" stop-color="#14060a" stop-opacity=".85"/><stop offset=".7" stop-color="#14060a" stop-opacity=".7"/><stop offset="1" stop-color="#14060a" stop-opacity=".15"/></linearGradient></defs><rect width="${CW}" height="${CH}" fill="url(#s)"/></svg>`);
         layers.push({ input: shade });
-        const halo = await sharp(cutImg).ensureAlpha().extractChannel('alpha').blur(60).toBuffer();
-        const dark = await sharp({ create: { width: cm.width, height: cm.height, channels: 3, background: '#0c0306' } }).joinChannel(await sharp(halo).linear(.75, 0).toBuffer()).png().toBuffer();
-        layers.push({ input: dark, left: cx, top });
       }
       layers.push({ input: glow }, { input: cutImg, left: cx, top });
       layers.push({ input: vignette(CW, CH, .5) });
