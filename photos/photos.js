@@ -145,7 +145,7 @@
 
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
-    if (art?.cover) {
+    if (art?.cover && G.coverArt !== false) {
       // Album cover: a few designed pages that slowly melt into each other.
       const sl = art.cover.slides?.length ? art.cover.slides : [art.cover];
       cov.classList.add('art');
