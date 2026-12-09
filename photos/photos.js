@@ -281,7 +281,7 @@
 
   // ---------- Filter views (person, selfie, favourites) ----------
   let filtered = null, view = null, viewLabel = '';
-  function showSet(set, kind, face) {
+  function showSet(set, kind, face, who) {
     view = kind; filtered = items.filter(it => set.has(it.i));
     occs.forEach(o => { const g = expand(o.id); if (g && g.children.length < o.items.filter(i => i.k === 'p').length) { g.innerHTML = o.items.filter(i => i.k === 'p').map(tile).join(''); } }); $$('.occasion').forEach(s => setTab(s, s.querySelector('[data-tab="photos"]') ? 'photos' : 'videos'));
     $$('.tile').forEach(t => t.classList.toggle('me', set.has(+t.dataset.i)));
@@ -305,11 +305,32 @@
     $('#found-count').textContent = kind === 'favs' ? `Your favourites · ${n}` : `You are in ${n} ${n === 1 ? 'memory' : 'memories'}`;
     viewLabel = kind === 'favs' ? 'your favourites' : 'photos of you';
     $('#found-split').textContent = occs.map(o => [o.name, o.items.filter(i => set.has(i.i)).length]).filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(' · ');
-    $('#found').hidden = false; syncFavPill();
-    $('#occ-nav').scrollIntoView({ behavior: 'smooth' });
+    syncFavPill(); renderMine(set, kind, face, who);
+  }
+  // "Your photos": one calm page with only the matched photos, grouped by celebration.
+  function renderMine(set, kind, face, who) {
+    let box = $('#mine');
+    if (!box) { box = document.createElement('section'); box.id = 'mine'; box.className = 'mine'; $('#sections').before(box); }
+    const groups = occs.filter(o => o.items.length && o.id !== 'more').sort((x, y) => (x.from || 'z').localeCompare(y.from || 'z')).map(o => [o, o.items.filter(i => set.has(i.i))]).filter(g => g[1].length);
+    const more = occs.find(o => o.id === 'more'); if (more) { const m = more.items.filter(i => set.has(i.i)); if (m.length) groups.push([more, m]); }
+    const n = groups.reduce((a, g) => a + g[1].length, 0), nv = groups.reduce((a, g) => a + g[1].filter(i => i.k === 'v').length, 0);
+    const title = kind === 'favs' ? 'Your favourites' : who === 'You' ? 'Your photos' : who === 'Together' ? 'Pulkit & Varsha' : who ? `${who}'s photos` : 'Your photos';
+    const faceHTML = kind === 'favs' ? '<span class="mine-face heart"><svg><use href="#i-heart"/></svg></span>' : `<span class="mine-face${(face || '').includes('--h') ? ' ph' : ''}" style="${face || ''}"></span>`;
+    box.innerHTML = `<div class="mine-head">
+        <button class="mine-back" type="button" data-mine-close><svg><use href="#i-l"/></svg>Back to album</button>
+        ${faceHTML}
+        <h2>${esc(title)}</h2>
+        <p>${plural(n - nv, 'photo')}${nv ? ` and ${plural(nv, 'video')}` : ''} · ${groups.length === 1 ? groups[0][0].name : `${groups.length} celebrations`}</p>
+        <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button></div>
+      </div>
+      ${groups.length > 1 ? `<nav class="mine-chips" aria-label="Celebrations">${groups.map(([o, l]) => `<a href="#mine-${o.id}" data-mine-jump="${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}>${esc(o.name)}<small>${l.length}</small></a>`).join('')}</nav>` : ''}
+      ${groups.map(([o, l]) => `<div class="mine-occ" id="mine-${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}><div class="mine-occ-h"><h3>${esc(o.name)}</h3><span>${l.length}</span></div><div class="grid" data-mine-grid="${o.id}"></div></div>`).join('')}`;
+    groups.forEach(([o, l]) => chunked(box.querySelector(`[data-mine-grid="${o.id}"]`), l, 24));
+    body.classList.add('mine-on'); $('#found').hidden = true;
+    requestAnimationFrame(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
   function clearFound() {
-    filtered = null; view = null; $('#found').hidden = true; if ($('#maybe')) $('#maybe').hidden = true; $('#sections').classList.remove('filtering');
+    filtered = null; view = null; $('#found').hidden = true; body.classList.remove('mine-on'); $('#mine')?.remove(); if ($('#maybe')) $('#maybe').hidden = true; $('#sections').classList.remove('filtering');
     $$('.person').forEach(p => p.classList.remove('on'));
     occs.filter(o => o.items.length).forEach(o => {
       const sec = document.getElementById(o.id);
@@ -563,7 +584,11 @@
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
-      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); return showSet(new Set(people[+p.dataset.person].items), 'me', p.querySelector('.ring').getAttribute('style')); }
+      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; return showSet(new Set(pp.items), 'me', p.querySelector('.ring').getAttribute('style'), pp.name || 'Family'); }
+      if (e.target.closest('[data-mine-close]')) { clearFound(); return $('#find').scrollIntoView({ behavior: 'smooth' }); }
+      if (e.target.closest('[data-mine-dl]')) return $('#found-dl').click();
+      if (e.target.closest('[data-mine-play]')) { const ps = filtered.filter(i => i.k === 'p'); if (ps.length) { open(ps[0], ps); play(); } return; }
+      const mj = e.target.closest('[data-mine-jump]'); if (mj) { e.preventDefault(); const el = document.getElementById('mine-' + mj.dataset.mineJump); scrollTo({ top: el.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' }); return; }
       if (e.target.closest('[data-days-close]')) { hideDays(); return $('#celebrations').scrollIntoView({ behavior: 'smooth' }); }
       if (e.target.closest('[data-album]')) {
         // Album mode: every celebration in order, best moments first, as a slow slideshow.
