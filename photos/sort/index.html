@@ -56,7 +56,7 @@ dialog::backdrop{background:#120609e6}
   const OCC = [...GALLERY.occasions.map(o => [o.id, o.id === "anniversary" ? "Anniversary (1 Dec)" : o.name]), ["hide", "Hide"]];
   const [idx, sort] = await Promise.all([fetch('../index.json', { cache: 'no-cache' }).then(r => r.json()), fetch(EDGE + '/sort', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
   const items = idx.items.filter(it => !/\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n));
-  const auto = it => (it.t && (GALLERY.skip || []).some(([a, b]) => it.t >= a && it.t < b)) ? 'hide' : (GALLERY.occasions.find(o => it.t && it.t >= o.from && it.t < o.to) || {}).id || it.g || '';
+  const auto = it => it.nsfw ? 'hide' : (it.t && (GALLERY.skip || []).some(([a, b]) => it.t >= a && it.t < b)) ? 'hide' : (GALLERY.occasions.find(o => it.t && it.t >= o.from && it.t < o.to) || {}).id || it.g || '';
   const where = it => sort[it.id] || auto(it);
   let tab = 'help';
   const TABS = [['help', 'Need your help', it => !sort[it.id] && !auto(it)], ...OCC.map(([id, n]) => [id, n, it => where(it) === id]), ['all', 'All', () => true]];

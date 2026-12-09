@@ -7,6 +7,8 @@
     "@vladmandic/face-api": "1.7.15",
     "exifr": "7.1.3",
     "sharp": "0.33.5",
-    "playwright": "1.49.1"
+    "playwright": "1.49.1",
+    "nsfwjs": "4.4.0",
+    "@tensorflow/tfjs": "4.22.0"
   }
 }

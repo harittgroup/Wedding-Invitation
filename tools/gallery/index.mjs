@@ -183,6 +183,30 @@ async function main() {
       try { const r = await get(`https://lh3.googleusercontent.com/d/${it.id}=w160`); feats[it.id] = await feature(Buffer.from(await r.arrayBuffer())); } catch {}
     }
   }));
+  // Privacy guard: flag revealing photos so they never show (owner can still bring one back on the sorting page).
+  const safe = JSON.parse(await fs.readFile(path.join(ROOT, 'safe.json'), 'utf8').catch(() => '{}'));
+  try {
+    const nsfw = await import('nsfwjs');
+    const model = await nsfw.load('MobileNetV2');
+    const todo2 = got.filter(it => it.k === 'p' && !(it.id in safe)); let si = 0;
+    console.log(`Privacy check for ${todo2.length} photos`);
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (si < todo2.length) {
+        const it = todo2[si++];
+        try {
+          const r = await get(`https://lh3.googleusercontent.com/d/${it.id}=w320`);
+          const px = await sharp(Buffer.from(await r.arrayBuffer())).resize(224, 224, { fit: 'cover' }).removeAlpha().jpeg().toBuffer();
+          const t = tf.node.decodeImage(px, 3);
+          const pr = await model.classify(t); t.dispose();
+          const v = Object.fromEntries(pr.map(x => [x.className, x.probability]));
+          safe[it.id] = [+(v.Porn + v.Hentai).toFixed(3), +(v.Sexy).toFixed(3)];
+        } catch {}
+      }
+    }));
+  } catch (e) { console.warn('Privacy check unavailable:', e.message); }
+  for (const it of got) { const v = safe[it.id]; if (v && (v[0] > 0.45 || v[1] > 0.6)) it.nsfw = 1; else delete it.nsfw; }
+  console.log(`Flagged ${got.filter(it => it.nsfw).length} photos as private`);
+  await fs.writeFile(path.join(ROOT, 'safe.json'), JSON.stringify(safe));
   await save(true);
 
   async function save(final) {

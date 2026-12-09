@@ -30,7 +30,7 @@
     } catch { mock = true; makeMock(); }
     if (!mock) {
       const sort = await fetch(`${EDGE}/sort`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
-      items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
+      items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || (!it.pick && it.nsfw) || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
       fillTimes(items);
       items.forEach(it => { if (!it.pick && it.t && (G.skip || []).some(([a, b]) => it.t >= a && it.t < b)) it.hide = true; });
     }
