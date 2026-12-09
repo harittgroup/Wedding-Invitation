@@ -34,6 +34,7 @@ jobs:
           cp -R fonts _site/fonts
           cp -R art _site/art
           cp -R photos _site/photos
+          cp -R story _site/story
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
