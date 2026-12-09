@@ -1,0 +1,46 @@
+name: Index wedding photos
+
+on:
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: Google Drive folder link (shared as Anyone with the link)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gallery-index
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install tools
+        working-directory: tools/gallery
+        run: npm install --no-audit --no-fund
+      - name: Read photos and videos from Drive
+        working-directory: tools/gallery
+        env:
+          FOLDER: ${{ inputs.folder }}
+        run: node index.mjs "$FOLDER" ../../photos
+      - name: Upload review sheets
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-sheets
+          path: tools/gallery/sheets
+          retention-days: 7
+      - name: Save index
+        run: |
+          git config user.name "HV Verse"
+          git config user.email "noreply@thehvverse.com"
+          git add photos/index.json photos/faces.json
+          git diff --cached --quiet || git commit -m "Update wedding photo index"
+          git push

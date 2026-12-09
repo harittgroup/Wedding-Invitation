@@ -1,0 +1,145 @@
+// Builds photos/index.json + photos/faces.json from a public Google Drive folder.
+// Media stays on Drive. Only small metadata (times, sizes, face prints) is written here.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import sharp from 'sharp';
+import exifr from 'exifr';
+import * as tf from '@tensorflow/tfjs-node';
+import * as faceapi from '@vladmandic/face-api/dist/face-api.node.js';
+
+const run = promisify(execFile);
+const ROOT = path.resolve(process.argv[3] || '../../photos');
+const FOLDER = (process.argv[2] || process.env.FOLDER || '').match(/[-\w]{20,}/)?.[0];
+if (!FOLDER) throw new Error('Pass the Drive folder link or id');
+const SHEETS = path.resolve(process.env.SHEETS || 'sheets');
+const IST = 330 * 60e3;
+
+const get = async (url, tries = 4) => {
+  for (let i = 0; ; i++) {
+    const r = await fetch(url, { redirect: 'follow' });
+    if (r.ok) return r;
+    if (i >= tries || r.status === 404) throw new Error(`${r.status} ${url}`);
+    await new Promise(s => setTimeout(s, 1500 * (i + 1)));
+  }
+};
+
+// List a public folder (recursive) without an API key.
+async function list(id, trail = []) {
+  const html = await (await get(`https://drive.google.com/embeddedfolderview?id=${id}`)).text();
+  const out = [];
+  const re = /id="entry-([-\w]+)"[\s\S]*?href="([^"]+)"[\s\S]*?class="flip-entry-title">([^<]*)</g;
+  for (const [, fid, href, rawName] of html.matchAll(re)) {
+    const name = rawName.replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim();
+    if (href.includes('/folders/')) out.push(...await list(fid, [...trail, name]));
+    else out.push({ id: fid, name, folder: trail.join(' / ') });
+  }
+  return out;
+}
+
+const kindOf = n => /\.(jpe?g|png|webp|heic|heif)$/i.test(n) ? 'p' : /\.(mov|mp4|m4v|3gp|avi|mkv)$/i.test(n) ? 'v' : null;
+const download = async (id, file) => {
+  const r = await get(`https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`);
+  if ((r.headers.get('content-type') || '').includes('text/html')) throw new Error(`not public or blocked: ${id}`);
+  await fs.writeFile(file, Buffer.from(await r.arrayBuffer()));
+};
+const exifTime = s => s ? String(s).replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3').replace(' ', 'T').slice(0, 19) : null;
+const toIST = d => new Date(new Date(d).getTime() + IST).toISOString().slice(0, 19);
+const q = v => Math.max(-127, Math.min(127, Math.round(v * 400)));
+const enc = desc => Buffer.from(Int8Array.from(desc, q).buffer).toString('base64');
+const dec = b64 => Float32Array.from(new Int8Array(Buffer.from(b64, 'base64')), v => v / 400);
+const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s); };
+
+async function main() {
+  const modelDir = path.join(path.dirname(new URL(import.meta.resolve('@vladmandic/face-api/package.json')).pathname), 'model');
+  await faceapi.nets.ssdMobilenetv1.loadFromDisk(modelDir);
+  await faceapi.nets.faceLandmark68Net.loadFromDisk(modelDir);
+  await faceapi.nets.faceRecognitionNet.loadFromDisk(modelDir);
+
+  const prevIdx = JSON.parse(await fs.readFile(path.join(ROOT, 'index.json'), 'utf8').catch(() => '{"items":[]}'));
+  const prevFaces = JSON.parse(await fs.readFile(path.join(ROOT, 'faces.json'), 'utf8').catch(() => '{"byId":{}}'));
+  const cache = new Map(prevIdx.items.map(i => [i.id, i]));
+
+  const files = (await list(FOLDER)).filter(f => kindOf(f.name));
+  console.log(`Found ${files.length} media files`);
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'gal-'));
+  const items = [], byId = {}, thumbs = {};
+
+  for (const [n, f] of files.entries()) {
+    const k = kindOf(f.name);
+    const old = cache.get(f.id);
+    if (old && (k === 'v' || prevFaces.byId[f.id])) { items.push(old); if (prevFaces.byId[f.id]) byId[f.id] = prevFaces.byId[f.id]; continue; }
+    const file = path.join(tmp, f.id);
+    try {
+      await download(f.id, file);
+      if (k === 'p') {
+        const buf = await fs.readFile(file);
+        const ex = await exifr.parse(buf, { pick: ['DateTimeOriginal', 'CreateDate'], reviveValues: false }).catch(() => null);
+        const img = sharp(buf).rotate();
+        const meta = await img.metadata();
+        const swap = (meta.orientation || 1) >= 5;
+        const w = swap ? meta.height : meta.width, h = swap ? meta.width : meta.height;
+        const small = await img.clone().resize(1280, 1280, { fit: 'inside' }).jpeg({ quality: 88 }).toBuffer();
+        thumbs[f.id] = await sharp(small).resize(260, 260, { fit: 'cover' }).jpeg({ quality: 70 }).toBuffer();
+        const t = tf.node.decodeImage(small, 3);
+        const found = await faceapi.detectAllFaces(t, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+        const [H, W] = t.shape; t.dispose();
+        byId[f.id] = found.filter(d => d.detection.box.height >= 44).map(d => {
+          const b = d.detection.box;
+          return [+(b.x / W).toFixed(4), +(b.y / H).toFixed(4), +(b.width / W).toFixed(4), +(b.height / H).toFixed(4), enc(d.descriptor)];
+        });
+        items.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: exifTime(ex?.DateTimeOriginal || ex?.CreateDate), w, h });
+      } else {
+        const { stdout } = await run('ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', file]);
+        const p = JSON.parse(stdout), v = p.streams.find(s => s.codec_type === 'video') || {};
+        const tags = p.format.tags || {};
+        const apple = tags['com.apple.quicktime.creationdate'];
+        const rot = Math.abs(+(v.tags?.rotate || v.side_data_list?.find(s => s.rotation !== undefined)?.rotation || 0));
+        const w = rot % 180 ? v.height : v.width, h = rot % 180 ? v.width : v.height;
+        const shot = path.join(tmp, f.id + '.jpg');
+        await run('ffmpeg', ['-v', 'quiet', '-ss', '1', '-i', file, '-frames:v', '1', '-vf', 'scale=260:260:force_original_aspect_ratio=increase,crop=260:260', shot]).catch(() => {});
+        thumbs[f.id] = await fs.readFile(shot).catch(() => null);
+        items.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: apple ? apple.slice(0, 19) : tags.creation_time ? toIST(tags.creation_time) : null, w, h, d: Math.round(+p.format.duration || 0) });
+      }
+      console.log(`${n + 1}/${files.length} ${f.name} ok`);
+    } catch (e) { console.warn(`${n + 1}/${files.length} ${f.name} skipped: ${e.message}`); }
+    await fs.rm(file, { force: true });
+  }
+
+  items.sort((a, b) => (a.t || '9').localeCompare(b.t || '9') || a.n.localeCompare(b.n));
+  const pos = new Map(items.map((it, i) => [it.id, i]));
+
+  // Group faces into people (greedy centroid clustering).
+  const all = [];
+  for (const [id, fs_] of Object.entries(byId)) if (pos.has(id)) fs_.forEach(fc => all.push({ i: pos.get(id), box: fc.slice(0, 4), d: dec(fc[4]) }));
+  all.sort((a, b) => b.box[3] - a.box[3]);
+  const groups = [];
+  for (const fc of all) {
+    let best = null, bd = 0.5;
+    for (const g of groups) { const dd = dist(fc.d, g.c); if (dd < bd) { bd = dd; best = g; } }
+    if (best) { best.m.push(fc); const k = best.m.length; for (let j = 0; j < 128; j++) best.c[j] += (fc.d[j] - best.c[j]) / k; }
+    else groups.push({ c: Float32Array.from(fc.d), m: [fc] });
+  }
+  const people = groups.map(g => ({ rep: [g.m[0].i, ...g.m[0].box], items: [...new Set(g.m.map(m => m.i))].sort((a, b) => a - b) }))
+    .filter(p => p.items.length >= 3).sort((a, b) => b.items.length - a.items.length).slice(0, 60);
+
+  await fs.writeFile(path.join(ROOT, 'index.json'), JSON.stringify({ folder: FOLDER, generated: new Date().toISOString(), items, people }));
+  await fs.writeFile(path.join(ROOT, 'faces.json'), JSON.stringify({ byId }));
+  console.log(`Wrote ${items.length} items, ${all.length} faces, ${people.length} people`);
+
+  // Review sheets (CI artifact only, not published): thumbs in time order with labels.
+  await fs.mkdir(SHEETS, { recursive: true });
+  const per = 48;
+  for (let s = 0; s * per < items.length; s++) {
+    const chunk = items.slice(s * per, s * per + per);
+    const tiles = await Promise.all(chunk.map(async (it, j) => {
+      const label = Buffer.from(`<svg width="260" height="34"><rect width="260" height="34" fill="#000" fill-opacity=".65"/><text x="8" y="23" font-size="17" font-family="sans-serif" fill="#fff">${s * per + j} ${it.k === 'v' ? 'VID ' : ''}${(it.t || 'no time').slice(5, 16)} ${it.f ? '[' + it.f.slice(0, 10) + ']' : ''}</text></svg>`);
+      const base = thumbs[it.id] || await sharp({ create: { width: 260, height: 260, channels: 3, background: '#444' } }).jpeg().toBuffer();
+      return { input: await sharp(base).resize(260, 260).composite([{ input: label, gravity: 'south' }]).jpeg().toBuffer(), left: (j % 8) * 262, top: Math.floor(j / 8) * 262 };
+    }));
+    await sharp({ create: { width: 8 * 262, height: Math.ceil(chunk.length / 8) * 262, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 75 }).toFile(path.join(SHEETS, `sheet-${String(s).padStart(2, '0')}.jpg`));
+  }
+}
+main().catch(e => { console.error(e); process.exit(1); });
