@@ -331,3 +331,40 @@ main{padding-bottom:20px}
 .v-slide .pic .lo{filter:none}
 .v-slide .pic .hi{opacity:0;transition:opacity .45s ease}
 .v-slide .pic .hi.in{opacity:1}
+
+/* Section tabs: All / Photos / Videos / Best moments */
+.seg{display:flex;gap:2px;width:max-content;max-width:100%;margin:30px auto 8px;padding:5px;border-radius:999px;background:#fffaf0;box-shadow:inset 0 0 0 1px #e2c47c88,0 14px 30px -22px #4a0f1c66;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none;display:flex;align-items:baseline;gap:7px;border:0;background:none;padding:10px 18px;border-radius:999px;font:600 14px/1 var(--sans);color:var(--muted);cursor:pointer;transition:background .35s var(--ease),color .3s,box-shadow .35s}
+.seg button small{font-size:12px;font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}
+.seg button:hover{color:var(--wine)}
+.seg button[aria-selected="true"]{background:linear-gradient(180deg,#7a1a2c,var(--wine));color:var(--cream);box-shadow:0 8px 18px -10px #4a0f1c,inset 0 0 0 1px #e2c47c55}
+.occasion .vids-wrap,.occasion .best-wrap,.occasion .all-wrap{display:none}
+.occasion[data-tab="all"] .vids-wrap,.occasion[data-tab="all"] .all-wrap,.occasion[data-tab="photos"] .all-wrap,.occasion[data-tab="videos"] .vids-wrap,.occasion[data-tab="best"] .best-wrap{display:block}
+.occasion[data-tab="photos"] .sub.pics,.occasion[data-tab="videos"] .sub.vids{display:none}
+.occasion .all-wrap[hidden],.occasion .vids-wrap[hidden]{display:none!important}
+/* Videos: even portrait cards in a clean grid */
+.videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;overflow:visible;padding:0}
+.videos .tile{width:auto;max-width:none;height:auto;aspect-ratio:4/5;flex:none}
+.occasion[data-tab="all"] .videos{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.tile.nothumb{background:radial-gradient(120% 90% at 50% 20%,#5a1626,#1a0a0d)}
+.tile.nothumb img,.tile.nothumb .lq{display:none}
+.tile.nothumb::after{content:"";position:absolute;left:50%;bottom:14px;width:16px;height:24px;translate:-50% 0;background:url(../art/flame-mark.png) center/contain no-repeat;opacity:.55}
+@media (max-width:700px){.seg{margin:22px auto 6px}.seg button{padding:9px 13px;font-size:13px}.videos{grid-template-columns:repeat(2,1fr);gap:4px}.occasion[data-tab="all"] .videos{grid-template-columns:repeat(3,1fr)}}
+
+/* All photos, day by day */
+.days{display:none;max-width:1240px;margin:0 auto;padding:clamp(40px,6vw,72px) var(--pad) 40px}
+.days-on .days{display:block}
+.days-on .occasion{display:none}
+.days-head{text-align:center;margin-bottom:clamp(28px,4vw,48px)}
+.days-head h2{margin:0;font-family:var(--serif);font-weight:500;font-size:clamp(40px,5vw,60px);color:var(--wine);line-height:1}
+.days-head p{margin:10px 0 20px;font-family:var(--serif);font-style:italic;font-size:20px;color:var(--muted)}
+.day{margin:0 0 clamp(36px,5vw,56px)}
+.day-h{display:flex;align-items:center;gap:16px;margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid #e2c47c66}
+.day-n{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-family:var(--serif);font-size:28px;color:var(--wine);box-shadow:inset 0 0 0 1px #d8bd82,0 0 0 4px var(--ivory),0 0 0 5px #e2c47c55}
+.day-h h3{margin:0;font-family:var(--serif);font-weight:500;font-size:clamp(24px,2.4vw,30px);color:var(--ink,#2a1418);line-height:1.1}
+.day-h p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.day-h small{margin-left:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.occ.days-link{color:var(--wine)}
+.occ.days-link.on{color:var(--cream)}
+@media (max-width:700px){.day-n{width:46px;height:46px;font-size:22px}.day-h small{display:none}}

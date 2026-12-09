@@ -129,7 +129,7 @@
   // ---------- Render ----------
   function tile(it) {
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
-      : `<span class="lq" style="background-image:url('${direct(it.id, 48)}')"></span><img src="${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}">`;
+      : `<span class="lq" style="background-image:url('${direct(it.id, 48)}')"></span><img src="${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
     return `<button class="tile${it.k === 'v' ? ' v' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}</button>`;
   }
@@ -154,21 +154,26 @@
       <a class="chapter" href="#${o.id}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `background-image:url('${artUrl(art.occ[o.id].card)}')` : bgOf(cv, 640)}"></span>
       <span class="chapter-t"><b>${esc(o.name)}</b><small>${countLine(o)}</small></span></a>`; }).join('');
 
-    $('#occ-track').innerHTML = list.map(o => `<a class="occ" href="#${o.id}" data-id="${o.id}">${esc(o.name)}<small data-c>${o.items.length}</small></a>`).join('');
+    $('#occ-track').innerHTML = `<a class="occ days-link" href="#days" data-days>All photos<small>${items.filter(i => !i.hide).length}</small></a>` + list.map(o => `<a class="occ" href="#${o.id}" data-id="${o.id}">${esc(o.name)}<small data-c>${o.items.length}</small></a>`).join('');
 
     $('#sections').innerHTML = list.map(o => {
       const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p'), hasMore = pics.length > o.best.length;
-      return `<section class="occasion" id="${o.id}" aria-labelledby="h-${o.id}">
+      return `<section class="occasion" id="${o.id}" data-tab="all" aria-labelledby="h-${o.id}">
         <div class="banner"><div class="banner-in${art?.occ?.[o.id] ? ' art' : ''}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `--bd:url('${artUrl(art.occ[o.id].banner)}');--bm:url('${artUrl(art.occ[o.id].bannerM)}')` : bgOf(cv, 1920)}"></span>
           <div class="banner-t"><h2 id="h-${o.id}">${esc(o.name)}</h2><p>${esc(o.line || '')}</p>
           <div class="banner-btns">${pics.length ? `<button class="btn glass" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Slideshow</button><button class="btn glass" type="button" data-dl-occ="${o.id}"><svg><use href="#i-down"/></svg>Download</button>` : ''}</div></div></div></div>
         <div class="chapter-body">
-          ${vids.length ? `<div class="sub vids"><h3>Videos</h3><span data-vc>${vids.length}</span></div><div class="videos">${vids.map(tile).join('')}</div>` : ''}
+          <div class="seg" role="tablist" aria-label="Show">
+            <button type="button" role="tab" data-tab="all" aria-selected="true">All<small>${o.items.length}</small></button>
+            ${pics.length ? `<button type="button" role="tab" data-tab="photos" aria-selected="false">Photos<small data-pc>${pics.length}</small></button>` : ''}
+            ${vids.length ? `<button type="button" role="tab" data-tab="videos" aria-selected="false">Videos<small data-vc>${vids.length}</small></button>` : ''}
+            ${hasMore ? `<button type="button" role="tab" data-tab="best" aria-selected="false">Best moments<small>${o.best.length}</small></button>` : ''}
+          </div>
+          ${vids.length ? `<div class="vids-wrap"><div class="sub vids"><h3>Videos</h3></div><div class="videos">${vids.map(tile).join('')}</div></div>` : ''}
           ${pics.length ? `
-          <div class="best-wrap"><div class="sub"><h3>${hasMore ? 'Best moments' : 'Photos'}</h3><span>${hasMore ? `${o.best.length} of ${pics.length}` : pics.length}</span></div>
-            <div class="grid">${o.best.map(tile).join('')}</div>
-            ${hasMore ? `<div class="see-all"><button class="btn line" type="button" data-all="${o.id}">See all ${pics.length} photos</button></div>` : ''}</div>
-          <div class="all-wrap" data-allwrap="${o.id}" ${hasMore ? 'hidden' : 'hidden data-same'}><div class="sub"><h3>All photos</h3><span data-pc>${pics.length}</span></div><div class="grid" data-grid="${o.id}"></div></div>` : ''}
+          <div class="best-wrap"><div class="grid">${hasMore ? o.best.map(tile).join('') : ''}</div>
+            <div class="see-all"><button class="btn line" type="button" data-tab-go="all">See all ${pics.length} photos</button></div></div>
+          <div class="all-wrap" data-allwrap="${o.id}">${vids.length ? '<div class="sub pics"><h3>Photos</h3></div>' : ''}<div class="grid" data-grid="${o.id}"></div></div>` : ''}
           <p class="occ-empty" hidden>No ${esc(o.name)} photos here.</p>
         </div></section>`;
     }).join('');
@@ -215,11 +220,40 @@
     return g;
   }
 
+  // Every photo and video in one place, day by day.
+  function showDays() {
+    let box = $('#days');
+    if (!box) {
+      box = document.createElement('section'); box.id = 'days'; box.className = 'days'; $('#sections').prepend(box);
+      const fmt = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+      const groups = new Map();
+      for (const it of items) { if (it.hide || !it.occ) continue; const d = (it.t || it.occ.from || '').slice(0, 10) || 'z'; if (!groups.has(d)) groups.set(d, []); groups.get(d).push(it); }
+      box.innerHTML = `<div class="days-head"><h2>All photos</h2><p>Every moment, day by day</p><button class="btn line" type="button" data-days-close>Back to celebrations</button></div>` +
+        [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([d, its]) => {
+          its.sort((a, b) => (a.t || '').localeCompare(b.t || ''));
+          const names = [...new Set(its.map(i => i.occ.name))].join(' · '), dt = d === 'z' ? null : new Date(d + 'T00:00:00Z');
+          const [wd, ...rest] = dt ? fmt.format(dt).split(', ') : ['More moments'];
+          return `<div class="day"><div class="day-h"><span class="day-n">${dt ? dt.getUTCDate() : '✦'}</span><div><h3>${esc(dt ? wd : 'More moments')}</h3><p>${esc(dt ? rest.join(', ') + ' · ' + names : names)}</p></div><small>${its.length} ${its.length === 1 ? 'memory' : 'memories'}</small></div><div class="grid">${its.map(tile).join('')}</div></div>`;
+        }).join('');
+    }
+    body.classList.add('days-on'); $$('.occ').forEach(l => l.classList.toggle('on', l.hasAttribute('data-days')));
+    $('#occ-nav').scrollIntoView({ behavior: 'smooth' });
+  }
+  function hideDays() { body.classList.remove('days-on'); $('[data-days]')?.classList.remove('on'); }
+
+  function setTab(sec, t) {
+    sec.dataset.tab = t;
+    sec.querySelectorAll('.seg [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+    if (t === 'all' || t === 'photos') expand(sec.id);
+  }
+  // Fill each section's full grid only when it comes near the screen (keeps the first load fast).
+  const lazyIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const s = e.target; if (s.dataset.tab === 'all' || s.dataset.tab === 'photos') expand(s.id); lazyIO.unobserve(s); } }), { rootMargin: '600px 0px' });
+
   // ---------- Filter views (person, selfie, favourites) ----------
   let filtered = null, view = null, viewLabel = '';
   function showSet(set, kind, face) {
     view = kind; filtered = items.filter(it => set.has(it.i));
-    occs.forEach(o => expand(o.id));
+    occs.forEach(o => expand(o.id)); $$('.occasion').forEach(s => setTab(s, 'all'));
     $$('.tile').forEach(t => t.classList.toggle('me', set.has(+t.dataset.i)));
     $('#sections').classList.add('filtering');
     occs.filter(o => o.items.length).forEach(o => {
@@ -248,7 +282,7 @@
       const sec = document.getElementById(o.id);
       sec.hidden = false;
       sec.querySelectorAll('.sub').forEach(s => s.hidden = false);
-      const aw = sec.querySelector('.all-wrap'); if (aw && !aw.dataset.open) aw.hidden = true;
+      const aw = sec.querySelector('.all-wrap'); if (aw) aw.hidden = false;
       const pc = sec.querySelector('[data-pc]'), vc = sec.querySelector('[data-vc]');
       if (pc) pc.textContent = o.items.filter(i => i.k === 'p').length; if (vc) vc.textContent = o.items.filter(i => i.k === 'v').length;
       $(`.occ[data-id="${o.id}"] [data-c]`).textContent = o.items.length; $(`.occ[data-id="${o.id}"]`).hidden = false;
@@ -426,8 +460,12 @@
       const t = e.target.closest('.tile'); if (t) return open(items[+t.dataset.i]);
       const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
       const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
+      const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
+      if (e.target.closest('.occ[data-id], .chapter') && body.classList.contains('days-on')) hideDays();
+      const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
       const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); return showSet(new Set(people[+p.dataset.person].items), 'me', p.querySelector('.ring').getAttribute('style')); }
+      if (e.target.closest('[data-days-close]')) { hideDays(); return $('#celebrations').scrollIntoView({ behavior: 'smooth' }); }
       if (e.target.closest('[data-find]')) return openSheet();
     });
     $('#found-clear').onclick = clearFound;
@@ -484,7 +522,7 @@
       if (!e.isIntersecting) return;
       links.forEach(l => { const on = l.dataset.id === e.target.id; l.classList.toggle('on', on); if (on) l.parentElement.scrollTo({ left: l.offsetLeft - 16, behavior: 'smooth' }); });
     }), { rootMargin: '-35% 0px -60% 0px' });
-    $$('.occasion').forEach(s => io.observe(s));
+    $$('.occasion').forEach(s => { io.observe(s); lazyIO.observe(s); });
     const mark = $('.top-mark');
     new IntersectionObserver(([e]) => mark.classList.toggle('light', !e.isIntersecting), { rootMargin: '-60px 0px 0px 0px' }).observe($('.cover'));
   }
