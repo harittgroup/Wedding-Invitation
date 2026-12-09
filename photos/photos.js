@@ -474,7 +474,7 @@
       // Front cameras can save a mirrored selfie; check the flipped face too.
       const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
       const cx = cv.getContext('2d'); cx.translate(cv.width, 0); cx.scale(-1, 1); cx.drawImage(im, 0, 0);
-      const me2 = await fa.detectSingleFace(cv, new fa.SsdMobilenetv1Options({ minConfidence: .4 })).withFaceLandmarks().withFaceDescriptor().catch(() => null);
+      let me2 = null; try { me2 = await fa.detectSingleFace(cv, new fa.SsdMobilenetv1Options({ minConfidence: .4 })).withFaceLandmarks().withFaceDescriptor(); } catch {}
       const probes = [me.descriptor, me2?.descriptor].filter(Boolean);
       note(`Checking ${items.length} photos…`, 80);
       const pos = new Map(items.map(it => [it.id, it.i])), hit = new Set(), sure = new Set();
