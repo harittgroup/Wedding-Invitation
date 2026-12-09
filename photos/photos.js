@@ -381,7 +381,7 @@
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
     V.hidden = false; lock(); stage.innerHTML = ''; show(false); $('[data-v-close]').focus({ preventScroll: true });
   }
-  function close() { if (V.hidden) return; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
+  function close() { if (V.hidden) return; V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
   function play() {
     // Slideshow shows different moments: photos of the same pose (taken within 20 s, same number of people) count once, the clearest one.
     const distinct = l => { const out = []; let last = null; for (const it of l) { const t = it.t ? Date.parse(it.t) : 0; if (last && t && last.t0 && Math.abs(t - last.t0) < 20000 && Math.abs((it.fc || 0) - (last.it.fc || 0)) <= 1) { if ((it.q || 0) > (last.it.q || 0)) { out[out.length - 1] = it; last.it = it; } continue; } out.push(it); last = { it, t0: t }; } return out; };
@@ -575,6 +575,7 @@
 
   // ---------- Select photos to download ----------
   const picked = new Set();
+  let pseudo = false;
   let saveFew = () => {};
   let selOn = false, pressT = 0, pressed = false;
   function selSync() {
@@ -642,8 +643,8 @@
     $('#v-play').onclick = () => playing ? stop() : play();
     // Full screen: the whole viewer fills the screen; the slideshow line hides there.
     const fsOk = !!(V.requestFullscreen || V.webkitRequestFullscreen), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-    let pseudo = false; // phones without the full screen API (iPhone): the viewer already fills the screen, so just hide the extras
-    $('#v-full').onclick = () => { if (!fsOk) { pseudo = !pseudo; return fsSync(); } fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (V.requestFullscreen || V.webkitRequestFullscreen).call(V); };
+    pseudo = false; // phones without the full screen API (iPhone): the viewer already fills the screen, so just hide the extras
+    $('#v-full').onclick = () => { if (!fsOk) { pseudo = !pseudo; V.classList.toggle('chrome-off', pseudo); if (pseudo) toast('Tap the photo to show the buttons'); return fsSync(); } fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (V.requestFullscreen || V.webkitRequestFullscreen).call(V); };
     const fsSync = () => { const on = !!fsEl() || pseudo || (innerHeight >= screen.height - 2 && matchMedia('(hover:hover)').matches); V.classList.toggle('is-full', on); $('#v-full span').textContent = on ? 'Exit full screen' : 'Full screen'; };
     addEventListener('resize', fsSync); document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
     $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
