@@ -359,7 +359,7 @@
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
     V.hidden = false; lock(); stage.innerHTML = ''; show(false); $('[data-v-close]').focus({ preventScroll: true });
   }
-  function close() { if (V.hidden) return; stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
+  function close() { if (V.hidden) return; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
   function play() {
     const pics = list.filter(i => i.k === 'p'); if (!pics.length) return;
     const cur = list[idx]; list = pics; idx = Math.max(0, pics.indexOf(cur)); if (cur.k !== 'p') show(false);
@@ -582,6 +582,12 @@
     $('#v-prev').onclick = () => { stop(); go(-1); }; $('#v-next').onclick = () => { stop(); go(1); };
     $('[data-v-close]').onclick = close;
     $('#v-play').onclick = () => playing ? stop() : play();
+    // Full screen: the whole viewer fills the screen; the slideshow line hides there.
+    const fsOk = !!(V.requestFullscreen || V.webkitRequestFullscreen), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    $('#v-full').hidden = !fsOk;
+    $('#v-full').onclick = () => fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (V.requestFullscreen || V.webkitRequestFullscreen).call(V);
+    const fsSync = () => { const on = !!fsEl(); V.classList.toggle('is-full', on); $('#v-full span').textContent = on ? 'Exit full screen' : 'Full screen'; };
+    document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
     $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
