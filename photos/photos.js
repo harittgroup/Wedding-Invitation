@@ -151,14 +151,14 @@
     setTimeout(ready, 2500);
 
     $('#chapters').innerHTML = list.filter(o => o.id !== 'more' || list.length < 7).map(o => { const cv = coverOf(o); return `
-      <a class="chapter" href="#${o.id}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `background-image:url('${artUrl(art.occ[o.id].card)}')` : bgOf(cv, 640)}"></span>
+      <a class="chapter" href="#${o.id}"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''}><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `background-image:url('${artUrl(art.occ[o.id].card)}')` : bgOf(cv, 640)}"></span>
       <span class="chapter-t"><b>${esc(o.name)}</b><small>${countLine(o)}</small></span></a>`; }).join('');
 
-    $('#occ-track').innerHTML = `<a class="occ days-link" href="#days" data-days>All photos<small>${items.filter(i => !i.hide).length}</small></a>` + list.map(o => `<a class="occ" href="#${o.id}" data-id="${o.id}">${esc(o.name)}<small data-c>${o.items.length}</small></a>`).join('');
+    $('#occ-track').innerHTML = `<a class="occ days-link" href="#days" data-days>All photos<small>${items.filter(i => !i.hide).length}</small></a>` + list.map(o => `<a class="occ" href="#${o.id}" data-id="${o.id}"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''}>${esc(o.name)}<small data-c>${o.items.length}</small></a>`).join('');
 
     $('#sections').innerHTML = list.map(o => {
       const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p'), hasMore = pics.length > o.best.length;
-      return `<section class="occasion" id="${o.id}" data-tab="all" aria-labelledby="h-${o.id}">
+      return `<section class="occasion" id="${o.id}" data-tab="all"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''} aria-labelledby="h-${o.id}">
         <div class="banner"><div class="banner-in${art?.occ?.[o.id] ? ' art' : ''}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `--bd:url('${artUrl(art.occ[o.id].banner)}');--bm:url('${artUrl(art.occ[o.id].bannerM)}')` : bgOf(cv, 1920)}"></span>
           <div class="banner-t"><h2 id="h-${o.id}">${esc(o.name)}</h2><p>${esc(o.line || '')}</p>
           <div class="banner-btns">${pics.length ? `<button class="btn glass" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Slideshow</button><button class="btn glass" type="button" data-dl-occ="${o.id}"><svg><use href="#i-down"/></svg>Download</button>` : ''}</div></div></div></div>

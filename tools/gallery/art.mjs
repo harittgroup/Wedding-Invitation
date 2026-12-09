@@ -130,12 +130,13 @@ for (const o of G.occasions) {
     layers.push({ input: await masked(await faceCrop(it, bx, w, BH, { focusY: .36, fill: .42 }), w, BH, fl, fr), left: x, top: 0 });
   }
   const order = layers;
-  const side = Buffer.from(`<svg width="${BW}" height="${BH}"><defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#1a0a0d"/><stop offset=".34" stop-color="#2a0d14" stop-opacity=".97"/><stop offset=".5" stop-color="#2a0d14" stop-opacity=".35"/><stop offset=".62" stop-color="#2a0d14" stop-opacity="0"/></linearGradient></defs><rect width="${BW}" height="${BH}" fill="url(#s)"/><rect x="0" y="0" width="${BW}" height="${BH}" fill="none"/></svg>`);
-  const banner = await save(sharp({ create: { width: BW, height: BH, channels: 3, background: '#2a0d14' } }).composite([...order, { input: side }, { input: vignette(BW, BH, .35) }]), `banner-${o.id}.jpg`);
+  const D = o.theme?.deep || '#2a0d14';
+  const side = Buffer.from(`<svg width="${BW}" height="${BH}"><defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="${D}"/><stop offset=".34" stop-color="${D}" stop-opacity=".97"/><stop offset=".5" stop-color="${D}" stop-opacity=".35"/><stop offset=".62" stop-color="${D}" stop-opacity="0"/></linearGradient></defs><rect width="${BW}" height="${BH}" fill="url(#s)"/><rect x="0" y="0" width="${BW}" height="${BH}" fill="none"/></svg>`);
+  const banner = await save(sharp({ create: { width: BW, height: BH, channels: 3, background: D } }).composite([...order, { input: side }, { input: vignette(BW, BH, .35) }]), `banner-${o.id}.jpg`);
   // Banner (phone): the best moment on top, fading into wine at the bottom where the title sits.
   const MW = 1080, MH = 1260;
   const mp = pick[0], top1 = await faceCrop(mp, boxesOf(mp).length ? boxesOf(mp) : allBoxes(mp), MW, MH, { focusY: .32, fill: .34 });
-  const fade = Buffer.from(`<svg width="${MW}" height="${MH}"><defs><linearGradient id="f" x1="0" x2="0" y1="0" y2="1"><stop offset=".45" stop-color="#2a0d14" stop-opacity="0"/><stop offset=".78" stop-color="#2a0d14" stop-opacity=".88"/><stop offset="1" stop-color="#1a0a0d"/></linearGradient></defs><rect width="${MW}" height="${MH}" fill="url(#f)"/></svg>`);
+  const fade = Buffer.from(`<svg width="${MW}" height="${MH}"><defs><linearGradient id="f" x1="0" x2="0" y1="0" y2="1"><stop offset=".45" stop-color="${D}" stop-opacity="0"/><stop offset=".78" stop-color="${D}" stop-opacity=".9"/><stop offset="1" stop-color="${D}"/></linearGradient></defs><rect width="${MW}" height="${MH}" fill="url(#f)"/></svg>`);
   const bannerM = await save(top1.composite([{ input: fade }]), `banner-${o.id}-m.jpg`);
   manifest.occ[o.id] = { card, banner, bannerM, from: pick.map(p => p.n) };
   console.log(`ART ${o.id}: ${pick.map(p => p.n).join(', ')}`);

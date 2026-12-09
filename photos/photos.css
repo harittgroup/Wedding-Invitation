@@ -368,3 +368,17 @@ main{padding-bottom:20px}
 .occ.days-link{color:var(--wine)}
 .occ.days-link.on{color:var(--cream)}
 @media (max-width:700px){.day-n{width:46px;height:46px;font-size:22px}.day-h small{display:none}}
+
+/* Each celebration keeps its own colour */
+.occasion{--acc:var(--wine);--deep:#2a0d14;--tint:transparent;position:relative;padding-top:clamp(36px,5vw,64px);background:linear-gradient(180deg,transparent,var(--tint) 18%,var(--tint) 60%,transparent)}
+.occasion .banner-in{background:var(--deep)}
+.occasion .banner-in::after{border-color:color-mix(in srgb,var(--acc) 45%,#e2c47c)}
+.occasion .seg button[aria-selected="true"]{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 85%,#fff),var(--acc));box-shadow:0 8px 18px -10px var(--deep),inset 0 0 0 1px #ffffff33}
+.occasion .seg button:hover{color:var(--acc)}
+.occasion .sub h3{color:var(--acc)}
+.occasion .btn.line{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.chapter{--deep:#2a0d14;--acc:#e2c47c}
+.chapter::before{background:linear-gradient(180deg,transparent 38%,color-mix(in srgb,var(--deep) 92%,transparent))}
+.chapter::after{border-color:color-mix(in srgb,var(--acc) 50%,#e2c47c88)}
+.chapter-t small::before{content:"";display:block;width:26px;height:2px;margin:0 auto 8px;border-radius:2px;background:color-mix(in srgb,var(--acc) 70%,#fff)}
+.occ[data-id].on{background:var(--acc,var(--wine))}
