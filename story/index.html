@@ -24,7 +24,7 @@ a{color:inherit}
 /* Hero: the invitation */
 .hero{position:relative;min-height:100svh;display:grid;place-items:center;padding:110px 20px 70px;background:radial-gradient(120% 80% at 50% 30%,#4a1220,var(--night));color:#fff7e6;overflow:hidden;text-align:center}
 .hero::after{content:"";position:absolute;inset:14px;border:1px solid #e2c47c44;pointer-events:none}
-.card3d{width:min(300px,62vw);aspect-ratio:1/1.414;margin:0 auto 34px;border-radius:6px;background:#fff center/cover;box-shadow:0 40px 80px -30px #000,0 0 0 1px #e2c47c55;transform:perspective(1200px) rotateY(-14deg) rotateX(6deg);animation:float 7s ease-in-out infinite}
+.card3d{width:min(560px,88vw);aspect-ratio:1221/824;background-size:contain!important;background-repeat:no-repeat!important;margin:0 auto 34px;border-radius:6px;background:#fff center/cover;box-shadow:0 40px 80px -30px #000,0 0 0 1px #e2c47c55;transform:perspective(1200px) rotateY(-14deg) rotateX(6deg);animation:float 7s ease-in-out infinite}
 @keyframes float{50%{transform:perspective(1200px) rotateY(-8deg) rotateX(3deg) translateY(-10px)}}
 .kick{font:600 12px/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--gold-l)}
 .hero h1{font:500 clamp(48px,8vw,96px)/1 var(--serif);margin:14px 0 8px;text-shadow:0 4px 30px #000a}
@@ -48,7 +48,7 @@ a{color:inherit}
 .pics span:nth-child(1){width:58%;height:78%;left:4%;top:8%;rotate:-4deg;z-index:2}
 .pics span:nth-child(2){width:46%;height:60%;right:4%;top:0;rotate:5deg}
 .pics span:nth-child(3){width:44%;height:52%;right:12%;bottom:0;rotate:-2deg;z-index:3}
-.pics.card span:nth-child(1){width:60%;height:100%;left:20%;top:0;rotate:-3deg}
+.pics.card{height:auto;aspect-ratio:1221/824}.pics.card span:nth-child(1){width:100%;height:100%;left:0;top:0;rotate:-2deg;background-size:contain;background-repeat:no-repeat;background-color:transparent;box-shadow:0 30px 50px -28px #4a0f1c99}
 /* Finale */
 .finale{text-align:center;padding:40px 20px 120px}
 .finale h2{font:500 clamp(40px,6vw,72px)/1 var(--serif);color:var(--wine);margin:10px 0 14px}
@@ -59,7 +59,7 @@ a{color:inherit}
 @media (max-width:760px){
   .story::before{left:22px}.step{grid-template-columns:1fr;gap:22px;padding-left:40px;margin-bottom:80px}
   .step::before{left:22px;top:12px}.txt,.step:nth-child(even) .txt{text-align:left;order:0}
-  .pics{height:260px}
+  .pics{height:300px}
 }
 @media (prefers-reduced-motion:reduce){.step{opacity:1;transform:none;transition:none}.card3d{animation:none}}
 </style>
@@ -87,13 +87,20 @@ a{color:inherit}
 <script>
 (async () => {
   const G = window.GALLERY, EDGE = 'https://media.haritt.com';
-  const ch = await fetch('../photos/art/choices.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { occ: {} }).catch(() => ({ occ: {} }));
+  // Photos per celebration: Pulkit and Varsha first, with family around them; three different moments.
+  const [d, sort] = await Promise.all([fetch('../photos/index.json', { cache: 'no-cache' }).then(r => r.json()), fetch(EDGE + '/sort', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+  const its = d.items.map((it, i) => ({ ...it, i })), gs = new Set(d.couple?.groom?.items || []), bs = new Set(d.couple?.bride?.items || []);
+  const occOf = it => { const p = sort[it.id]; if (p === 'hide' || it.nsfw || /\.png$|screen/i.test(it.n)) return null; if (p) return p; if (!it.t || (G.skip || []).some(([a, b]) => it.t >= a && it.t < b)) return null; return G.occasions.find(o => it.t >= o.from && it.t < o.to)?.id || null; };
+  const sc = it => { const g = gs.has(it.i), b = bs.has(it.i), fc = it.fc || 0; return (g ? 4 : 0) + (b ? 4 : 0) + (g && b ? 3 : 0) + (fc >= 3 && fc <= 9 ? 4 : fc === 2 ? 1.5 : 0) + (it.q || 0) * .4 - (fc === 1 ? 3 : 0); };
+  const pick3 = o => { const l = its.filter(it => it.k === 'p' && occOf(it) === o.id && (gs.has(it.i) || bs.has(it.i))).sort((a, b) => sc(b) - sc(a)), out = [];
+    for (const it of l) { if (out.length === 3) break; if (out.some(x => Math.abs(new Date(x.t) - new Date(it.t)) < 4 * 60e3)) continue; out.push(it); }
+    return out.map(x => x.id); };
   const pic = id => `background-image:url(${EDGE}/img/${id}/w800)`;
   const fmt = d => new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   const steps = [
-    { when: 'November 2026', name: 'The cards were made', line: 'Every name written with love, every card designed by hand.', imgs: ['../first-page.png'], card: true },
-    { when: 'Late November', name: 'Delivered to every home', line: 'Family, friends and neighbours, one invitation at a time.', imgs: ['../mid.png'], card: true },
-    ...[...G.occasions].filter(o => o.id !== 'more').sort((a, b) => a.from.localeCompare(b.from)).map(o => ({ when: fmt(o.from), name: o.name, line: o.line, acc: o.theme?.acc, imgs: (ch.occ[o.id] || []).slice(0, 3).map(c => c.id) }))
+    { when: 'November 2026', name: 'The cards were made', line: 'One card, designed by hand for the family.', imgs: ['../first-page.png'], card: true },
+    { when: 'Late November', name: 'A card for every guest', line: 'Each name written in, and delivered to every home.', imgs: ['card-named.jpg'], card: true },
+    ...[...G.occasions].filter(o => o.id !== 'more').sort((a, b) => a.from.localeCompare(b.from)).map(o => ({ when: fmt(o.from), name: o.name, line: o.line, acc: o.theme?.acc, imgs: pick3(o) }))
   ];
   document.getElementById('story').innerHTML = steps.map(s => `<article class="step"${s.acc ? ` style="--acc:${s.acc}"` : ''}>
     <div class="txt"><span class="when">${s.when}</span><h2>${s.name}</h2><p>${s.line}</p></div>
