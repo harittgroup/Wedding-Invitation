@@ -129,7 +129,7 @@
   // ---------- Render ----------
   function tile(it) {
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
-      : `<span class="lq" style="background-image:url('${direct(it.id, 48)}')"></span><img src="${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
+      : `<img src=""${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
     return `<button class="tile${it.k === 'v' ? ' v' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}</button>`;
   }
@@ -226,10 +226,17 @@
   const lock = () => { if (!locks++) { sy = scrollY; body.classList.add('locked'); } };
   const unlock = () => { if (locks && !--locks) { body.classList.remove('locked'); scrollTo(0, sy); } };
 
+  // Add tiles 40 at a time; the next batch loads when the end of the grid comes near the screen.
+  function chunked(g, list, n = 40) {
+    let at = 0;
+    const more = () => { g.insertAdjacentHTML('beforeend', list.slice(at, at + n).map(tile).join('')); at += n; if (at < list.length) io.observe(g.lastElementChild); };
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); more(); } }), { rootMargin: '900px 0px' });
+    more();
+  }
   function expand(id) {
     const o = occs.find(o => o.id === id), g = $(`[data-grid="${id}"]`);
     if (!g) return;
-    if (!g.dataset.full) { g.innerHTML = o.items.filter(i => i.k === 'p').map(tile).join(''); g.dataset.full = 1; }
+    if (!g.dataset.full) { g.dataset.full = 1; chunked(g, o.items.filter(i => i.k === 'p')); }
     return g;
   }
 
@@ -246,8 +253,9 @@
           its.sort((a, b) => (a.t || '').localeCompare(b.t || ''));
           const names = [...new Set(its.map(i => i.occ.name))].join(' · '), dt = d === 'z' ? null : new Date(d + 'T00:00:00Z');
           const [wd, ...rest] = dt ? fmt.format(dt).split(', ') : ['More moments'];
-          return `<div class="day"><div class="day-h"><span class="day-n">${dt ? dt.getUTCDate() : '✦'}</span><div><h3>${esc(dt ? wd : 'More moments')}</h3><p>${esc(dt ? rest.join(', ') + ' · ' + names : names)}</p></div><small>${its.length} ${its.length === 1 ? 'memory' : 'memories'}</small></div><div class="grid">${its.map(tile).join('')}</div></div>`;
+          return `<div class="day"><div class="day-h"><span class="day-n">${dt ? dt.getUTCDate() : '✦'}</span><div><h3>${esc(dt ? wd : 'More moments')}</h3><p>${esc(dt ? rest.join(', ') + ' · ' + names : names)}</p></div><small>${its.length} ${its.length === 1 ? 'memory' : 'memories'}</small></div><div class="grid" data-day="${d}"></div></div>`;
         }).join('');
+      box.querySelectorAll('[data-day]').forEach(g => chunked(g, groups.get(g.dataset.day)));
     }
     body.classList.add('days-on'); $$('.occ').forEach(l => l.classList.toggle('on', l.hasAttribute('data-days')));
     $('#occ-nav').scrollIntoView({ behavior: 'smooth' });
@@ -266,7 +274,7 @@
   let filtered = null, view = null, viewLabel = '';
   function showSet(set, kind, face) {
     view = kind; filtered = items.filter(it => set.has(it.i));
-    occs.forEach(o => expand(o.id)); $$('.occasion').forEach(s => setTab(s, 'all'));
+    occs.forEach(o => { const g = expand(o.id); if (g && g.children.length < o.items.filter(i => i.k === 'p').length) { g.innerHTML = o.items.filter(i => i.k === 'p').map(tile).join(''); } }); $$('.occasion').forEach(s => setTab(s, 'all'));
     $$('.tile').forEach(t => t.classList.toggle('me', set.has(+t.dataset.i)));
     $('#sections').classList.add('filtering');
     occs.filter(o => o.items.length).forEach(o => {
