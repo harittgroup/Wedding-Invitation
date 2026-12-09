@@ -697,14 +697,23 @@
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
     // 1-3 photos: save them as photos (share sheet on phones, plain files on computers), no zip.
+    // After a download: a calm thank-you sheet with a small "made by" card (once per visit).
+    const thanks = n => {
+      if (sessionStorage.getItem('hv-ty')) return; sessionStorage.setItem('hv-ty', '1');
+      const d = document.createElement('div'); d.className = 'ty'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Photos saved');
+      d.innerHTML = `<div class="ty-s"><div class="ty-ok"><svg viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg></div><h3>${n > 1 ? n + ' photos saved' : 'Photo saved'}</h3><p>${n > 1 ? 'They are' : 'It is'} on your phone now. Enjoy the memories.</p><a class="ty-by" href="https://developers.haritt.com/album/" target="_blank" rel="noopener"><img src="../art/flame-mark.png" alt=""><span><b>Made by Haritt Developers</b>We build simple tools like this for businesses too.</span><em>See how</em></a><button type="button" class="ty-x">Done</button></div>`;
+      document.body.append(d); lock(); requestAnimationFrame(() => d.classList.add('on'));
+      const bye = () => { d.classList.remove('on'); unlock(); setTimeout(() => d.remove(), 400); };
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('.ty-x')) bye(); });
+    };
     saveFew = async set => {
       const btn = $('#sel-dl'); btn.disabled = true;
       try {
         const files = [];
         for (const it of set) { toast(set.length > 1 ? `Preparing ${files.length + 1} of ${set.length}…` : 'Preparing your photo…'); files.push(await branded(it)); }
-        if (matchMedia('(hover:none)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); selEnd(); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+        if (matchMedia('(hover:none)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); selEnd(); thanks(files.length); return; } catch (e) { if (e?.name === 'AbortError') return; } }
         for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); await new Promise(r => setTimeout(r, 350)); }
-        toast(files.length > 1 ? `${files.length} photos saved to your Downloads` : 'Saved to your Downloads'); selEnd();
+        toast(files.length > 1 ? `${files.length} photos saved to your Downloads` : 'Saved to your Downloads'); selEnd(); thanks(files.length);
       } catch { toast('Could not download. Please try again.'); }
       finally { btn.disabled = !picked.size; }
     };
@@ -713,7 +722,7 @@
       if (it.ph) { e.preventDefault(); return toast('Downloads start working once the real photos are in'); }
       if (it.k === 'v') return;
       e.preventDefault();
-      try { const f = await branded(it); const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); toast('Saved to your Downloads'); }
+      try { const f = await branded(it); const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); toast('Saved to your Downloads'); setTimeout(() => thanks(1), 1200); }
       catch { location.href = dlUrl(it); }
     };
     $('#v-share').onclick = async () => {

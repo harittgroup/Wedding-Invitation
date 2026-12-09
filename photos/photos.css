@@ -711,3 +711,18 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 .viewer.zoomed .v-nav,.viewer.zoomed .v-progress{opacity:0;pointer-events:none}
 #v-stage{touch-action:pan-y}
 .viewer.zoomed #v-stage{touch-action:none}
+
+/* thank-you sheet after download */
+.ty{position:fixed;inset:0;z-index:200;background:#1a0a0d00;display:flex;align-items:flex-end;justify-content:center;transition:background .35s}
+.ty.on{background:#1a0a0d8c}
+.ty-s{width:min(440px,100%);background:#fbf5ea;border-radius:24px 24px 0 0;padding:26px 24px calc(24px + env(safe-area-inset-bottom));text-align:center;transform:translateY(100%);transition:transform .45s var(--ease)}
+.ty.on .ty-s{transform:none}
+@media (min-width:700px){.ty{align-items:center}.ty-s{border-radius:22px}}
+.ty-ok{width:50px;height:50px;border-radius:50%;background:#e9f3ea;display:grid;place-items:center;margin:0 auto 12px}.ty-ok svg{width:24px;height:24px;fill:#2f7a45}
+.ty h3{font:600 28px/1.1 var(--serif,'Cormorant Garamond',serif);color:var(--wine,#4a0f1c);margin:0 0 6px}
+.ty p{margin:0 0 18px;color:#6b5a48;font-size:14px}
+.ty-by{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:1px solid #eadcc0;border-radius:16px;padding:12px 14px;text-decoration:none;color:#1a1a1a}
+.ty-by img{width:30px;height:30px;object-fit:contain;flex:none}
+.ty-by span{font-size:12.5px;line-height:1.4;color:#6b6257}.ty-by b{display:block;font-size:13.5px;color:#1a1a1a}
+.ty-by em{margin-left:auto;font-style:normal;font-weight:600;font-size:12.5px;color:#a3322a;white-space:nowrap}
+.ty-x{margin-top:14px;width:100%;height:48px;border:0;border-radius:999px;background:var(--wine,#7a1a2c);color:#fff;font:600 15px var(--sans,inherit);cursor:pointer}
