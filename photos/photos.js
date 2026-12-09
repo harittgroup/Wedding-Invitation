@@ -129,7 +129,7 @@
   // ---------- Render ----------
   function tile(it) {
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
-      : `<img src="${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}">`;
+      : `<span class="lq" style="background-image:url('${direct(it.id, 48)}')"></span><img src="${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
     return `<button class="tile${it.k === 'v' ? ' v' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}</button>`;
   }
@@ -264,7 +264,8 @@
     if (it.k === 'v') return vidSet.has(it.id)
       ? `<video src="${VID}/v/${it.id}.mp4" poster="${img(it.id, 1280)}" style="--r:${it.r}" controls playsinline autoplay preload="metadata"></video>`
       : `<iframe src="https://drive.google.com/file/d/${it.id}/preview" style="--r:${it.r}" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`;
-    return `<img src="${big(it.id)}" alt="Photo from ${esc(it.occ.name)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 1920)}'}">`;
+    // Small copy shows at once (already cached from the grid), the sharp one fades in over it when ready.
+    return `<div class="pic" style="--r:${it.r}"><img class="lo" src="${img(it.id, 640)}" alt=""><img class="hi" src="${big(it.id)}" alt="Photo from ${esc(it.occ.name)}" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 1920)}'}"></div>`;
   }
   const syncFavBtn = () => { const it = list[idx], b = $('#v-fav'); b.hidden = it.k === 'v'; b.setAttribute('aria-pressed', favs.has(it.id)); b.querySelector('span').textContent = favs.has(it.id) ? 'Saved' : 'Favourite'; };
   function show(fade) {
@@ -273,7 +274,7 @@
     const s = document.createElement('div'); s.className = 'v-slide' + (fade ? ' out' : ''); s.innerHTML = '<span class="v-spin"></span>' + slideHTML(it);
     stage.append(s);
     const done = () => { s.classList.remove('out'); if (old) { old.classList.add('out'); setTimeout(() => old.remove(), 700); } };
-    const im = s.querySelector('img');
+    const im = s.querySelector('img.lo');
     if (fade && im && !im.complete) { im.onload = done; im.addEventListener('error', done, { once: true }); } else requestAnimationFrame(done);
     if (!fade && old) old.remove();
     $('#v-meta').innerHTML = `<b>${esc(it.occ.name)}</b>${idx + 1} of ${list.length}`;
