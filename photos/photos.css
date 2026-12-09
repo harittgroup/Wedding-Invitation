@@ -441,3 +441,9 @@ main{padding-bottom:20px}
 .v-nav:not(:disabled):active{transform:translateY(-50%) scale(.92)}
 @media (max-width:700px){.v-nav{display:grid;place-items:center;width:40px;height:40px;background:#0e050799}.v-nav.prev{left:8px}.v-nav.next{right:8px}.v-nav:disabled{opacity:0;pointer-events:none}}
 @media (prefers-reduced-motion:reduce){.v-slide.from-r,.v-slide.from-l,.v-slide.out.to-l,.v-slide.out.to-r{transform:none}}
+/* impeccable polish */
+@media (hover:none){.fav{opacity:0;pointer-events:none}.tile.is-fav .fav{opacity:1;pointer-events:auto;width:24px;height:24px;background:var(--wine)}.tile.is-fav .fav svg{width:12px;height:12px}}
+.names{color:#7a5c22}
+.credit-name{font-size:11px}
+.btn.wine{box-shadow:0 10px 22px -12px #1a0a0d73}
+.seg button[aria-selected="true"]{box-shadow:0 6px 14px -8px #1a0a0d80,inset 0 0 0 1px #ffffff26}
