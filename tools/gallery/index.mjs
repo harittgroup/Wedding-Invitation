@@ -285,7 +285,7 @@ async function main() {
   await fs.writeFile(path.join(ROOT, 'feat.json'), JSON.stringify(feats));
   console.log(`Wrote ${items.length} items, ${all.length} faces, ${people.length} people`);
   if (!final) {
-    if (process.env.CHECKPOINT) await run('sh', ['-c', 'cd ../.. && git add photos/index.json photos/faces.json photos/feat.json && (git diff --cached --quiet || git commit -qm "Update wedding photo index (progress)") && (git pull --rebase -q || true) && git push -q']).then(() => console.log('Progress saved')).catch(e => console.warn('Progress push failed', e.message));
+    if (process.env.CHECKPOINT) await run('sh', ['-c', 'cd ../.. && git add photos/index.json photos/faces.json photos/feat.json && (git diff --cached --quiet || git commit -qm "Update wedding photo index (progress)") && (git pull --rebase -X theirs -q || true) && git push -q']).then(() => console.log('Progress saved')).catch(e => console.warn('Progress push failed', e.message));
     return;
   }
 

@@ -57,5 +57,5 @@ jobs:
           git config user.email "noreply@thehvverse.com"
           git add photos/index.json photos/faces.json photos/feat.json photos/safe.json; [ -f photos/og.jpg ] && git add photos/og.jpg
           git diff --cached --quiet || git commit -m "Update wedding photo index"
-          git pull --rebase -q || true
+          git pull --rebase -X theirs -q || true
           git push
