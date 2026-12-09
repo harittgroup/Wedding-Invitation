@@ -152,7 +152,7 @@ if (coupleIt) {
       }
       const glow = Buffer.from(`<svg width="${CW}" height="${CH}"><defs><radialGradient id="g" cx=".5" cy=".42" r=".42"><stop offset="0" stop-color="#e2c47c" stop-opacity=".38"/><stop offset="1" stop-color="#e2c47c" stop-opacity="0"/></radialGradient></defs><rect width="${CW}" height="${CH}" fill="url(#g)"/></svg>`);
       const cutImg = await sharp(cut).resize({ height: Math.round(CH * (sides ? .97 : .74)), width: Math.round(CW * (sides ? .6 : .98)), fit: 'inside' }).toBuffer(), cm = await sharp(cutImg).metadata(), ch = cm.height;
-      layers.push({ input: glow }, { input: cutImg, left: Math.round((CW - cm.width) / 2), top: CH - ch + (sides ? 0 : -Math.round(CH * .12)) });
+      layers.push({ input: glow }, { input: cutImg, left: Math.round((CW - cm.width) / 2), top: CH - ch });
       layers.push({ input: vignette(CW, CH, .5) });
       await save(sharp(back).composite(layers), name, 88);
     }
@@ -177,12 +177,16 @@ async function smiles(it) {
     });
   } finally { t.dispose(); }
 }
+// Match a fresh detection to the stored face box (same photo), so we know whose smile it is.
+const iou = (a, b) => { const x = Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])), y = Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); return x * y / (a[2] * a[3] + b[2] * b[3] - x * y || 1); };
+const match = (fs_, box) => fs_.map(f => [iou(f.box, box), f]).filter(x => x[0] > .3).sort((a, b) => b[0] - a[0])[0]?.[1];
 async function bestFace(key, name, list, ref) {
-  const cand = list.filter(it => !it.hidden && it.k === 'p').map(it => [faceOf(it, ref, .5), it]).filter(x => x[0]).sort((a, b) => b[0][3] - a[0][3]).slice(0, 16);
+  const cand = list.filter(it => !it.hidden && it.k === 'p').map(it => [faceOf(it, ref, .4), it]).filter(x => x[0] && x[0][3] > .06).sort((a, b) => dist(dec(a[0][4]), ref) - dist(dec(b[0][4]), ref)).slice(0, 24);
   let top = null;
-  for (const [, it] of cand) {
-    const fs_ = await smiles(it).catch(() => []);
-    for (const f of fs_) { if (dist(f.desc, ref) > .5) continue; const s = f.happy * 1.6 + f.front * .8 + Math.min(f.box[3] * 4, 1) * .5 + f.conf * .3; if (!top || s > top.s) top = { s, it, f }; }
+  for (const [sf, it] of cand) {
+    const f = match(await smiles(it).catch(() => []), sf.slice(0, 4)); if (!f) continue;
+    const s = f.happy * 1.6 + f.front * .8 + Math.min(f.box[3] * 4, 1) * .5 + f.conf * .3 + (.4 - dist(dec(sf[4]), ref)) * 3;
+    if (!top || s > top.s) top = { s, it, f };
   }
   if (!top) return;
   const img = await faceCrop(top.it, [top.f.box], 480, 480, { focusY: .46, fill: .5 });
@@ -195,11 +199,11 @@ await bestFace('groom', gn, gSet, RG);
 await bestFace('bride', bn, bSet, RB);
 // Together: the photo where both smile most.
 {
-  const both = idx.couple.both.items.map(i => items[i]).filter(it => !it.hidden && it.k === 'p' && it.gf && it.bf).sort((a, b) => Math.min(b.gf[3], b.bf[3]) - Math.min(a.gf[3], a.bf[3])).slice(0, 16);
+  const both = idx.couple.both.items.map(i => items[i]).filter(it => !it.hidden && it.k === 'p' && (it.gf = faceOf(it, RG, .4)) && (it.bf = faceOf(it, RB, .4))).sort((a, b) => Math.min(b.gf[3], b.bf[3]) - Math.min(a.gf[3], a.bf[3])).slice(0, 16);
   let top = null;
   for (const it of both) {
     const fs_ = await smiles(it).catch(() => []);
-    const g = fs_.filter(f => dist(f.desc, RG) < .5).sort((a, b) => dist(a.desc, RG) - dist(b.desc, RG))[0], b = fs_.filter(f => dist(f.desc, RB) < .5).sort((a, b) => dist(a.desc, RB) - dist(b.desc, RB))[0];
+    const g = match(fs_, it.gf.slice(0, 4)), b = match(fs_, it.bf.slice(0, 4));
     if (!g || !b) continue;
     const s = Math.min(g.happy, b.happy) * 1.5 + (g.front + b.front) * .4 + (g.happy + b.happy) * .3;
     if (!top || s > top.s) top = { s, it, boxes: [g.box, b.box] };
