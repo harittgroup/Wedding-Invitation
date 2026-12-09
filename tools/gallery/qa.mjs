@@ -2,6 +2,25 @@
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+// shots → phone screenshots of the LIVE album for the case study (PIC-BEGIN <name>)
+if ((process.env.URL || '') === 'shots') {
+  const { chromium, devices } = await import('playwright'); const path = await import('node:path');
+  const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 }); const p = await ctx.newPage();
+  const out = async n => { const s = (await p.screenshot({ type: 'jpeg', quality: 82 })).toString('base64'); console.log('PIC-BEGIN ' + n); for (let i = 0; i < s.length; i += 8000) console.log(s.slice(i, i + 8000)); console.log('PIC-END'); };
+  const L = 'https://pulkitvarsha.haritt.com';
+  await p.goto(L + '/story/', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(4000); await out('story');
+  await p.goto(L + '/photos/', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(5000); await out('cover');
+  await p.evaluate(() => scrollTo(0, innerHeight * .9)); await p.waitForTimeout(3500); await out('faces');
+  await p.evaluate(() => document.querySelector('#wedding')?.scrollIntoView()); await p.waitForTimeout(1500); await p.evaluate(() => scrollBy(0, innerHeight * .55)); await p.waitForTimeout(4000); await out('grid');
+  await p.evaluate(() => [...document.querySelectorAll('#wedding .tile:not(.v)')].find(t => t.getBoundingClientRect().top > 0)?.click()); await p.waitForTimeout(4000); await out('viewer');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(800);
+  await p.goto(L + '/photos/', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000);
+  await p.locator('[data-find]').first().click().catch(() => {}); await p.waitForTimeout(800); await out('find');
+  await p.locator('input[data-pick]').nth(1).setInputFiles(path.resolve('test-faces', 't-pulkit.jpg')).catch(e => console.log('PICKERR ' + e.message));
+  await p.waitForFunction(() => document.querySelector('#mine'), null, { timeout: 120000 }).catch(() => {}); await p.waitForTimeout(4000);
+  await p.evaluate(() => document.querySelector('#mine')?.scrollIntoView()); await p.waitForTimeout(4000); await out('mine');
+  process.exit(0);
+}
 // arc:<a.jpg>,<b.jpg> → run the ArcFace selfie search on the local checkout with test faces; log hit/maybe counts + a hit sheet
 if ((process.env.URL || '').startsWith('arc:')) {
   const { chromium } = await import('playwright'); const sharp = (await import('sharp')).default;
