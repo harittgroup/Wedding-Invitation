@@ -108,7 +108,9 @@ for (const o of G.occasions) {
   const list = shown.filter(it => it.occ === o.id);
   if (!list.length) continue;
   let pick;
-  const forced = (ART.occ?.[o.id] || []).map(byName).filter(Boolean);
+  const byId_ = id => items.find(it => it.id === id);
+  const kvB = byId_(sort[`art:banner:${o.id}`]), kvC = byId_(sort[`art:card:${o.id}`]);
+  const forced = kvB || kvC ? [kvB || kvC, kvC || kvB] : (ART.occ?.[o.id] || []).map(byName).filter(Boolean);
   if (forced.length) pick = forced;
   else if (o.id === 'anniversary') {
     // Their day: the two faces seen most at the anniversary (not the couple) lead.
@@ -241,8 +243,18 @@ async function bestFace(key, name, list, ref) {
 }
 // ---------- PICK mode: rank photos by how good the couple look (straight, smiling, sharp), sheet to choose by eye ----------
 if (process.env.PICK) {
-  const tiles = [], names = [];
+  const tiles = [], names = [], choices = { v: Date.now(), occ: {}, both: [] }, bothAll = [];
+  const gs = new Set(idx.couple.groom.items), bs = new Set(idx.couple.bride.items);
   for (const oid of process.env.PICK.split(',')) {
+    if (oid === 'anniversary') {
+      // Their day: photos with the two faces seen most at the anniversary.
+      const list0 = shown.filter(it => it.occ === oid);
+      const cnt = idx.people.map(p => ({ set: new Set(p.items), n: list0.filter(it => p.items.includes(it.i)).length, cpl: p.items.filter(i => gs.has(i) || bs.has(i)).length / p.items.length })).filter(p => p.cpl < .5).sort((a, b) => b.n - a.n).slice(0, 2);
+      const sc = it => cnt.filter(p => p.set.has(it.i)).length * 3 - (it.gf ? 2 : 0) + (it.fc >= 2 && it.fc <= 4 ? 1 : 0) + Math.min(it.w * it.h / 8e6, 1);
+      const top = [...list0].sort((a, b) => sc(b) - sc(a)).slice(0, 20);
+      choices.occ[oid] = top.map(it => ({ id: it.id, n: it.n, p: it.h > it.w ? 1 : 0 }));
+      continue;
+    }
     const list = shown.filter(it => it.occ === oid && (it.gf || it.bf)).map(it => [((it.gf?.[3] || 0) + (it.bf?.[3] || 0)) * Math.sqrt(it.w * it.h), it]).sort((a, b) => b[0] - a[0]).slice(0, 50).map(x => x[1]);
     const scored = [];
     for (const it of list) {
@@ -253,12 +265,16 @@ if (process.env.PICK) {
       scored.push([sc, it]);
     }
     scored.sort((a, b) => b[0] - a[0]);
+    choices.occ[oid] = scored.slice(0, 20).map(([, it]) => ({ id: it.id, n: it.n, p: it.h > it.w ? 1 : 0 }));
+    scored.filter(([, it]) => it.gf && it.bf).forEach(x => bothAll.push(x));
     for (const [sc, it] of scored.slice(0, 16)) {
       const k = tiles.length; names.push(`${oid}:${k}:${it.h > it.w ? 'P' : 'L'}:${it.n}`);
       const buf = await sharp(Buffer.from(await (await fetch(`https://lh3.googleusercontent.com/d/${it.id}=w500`)).arrayBuffer())).rotate().resize(300, 300, { fit: 'contain', background: '#fff' }).composite([{ input: Buffer.from(`<svg width="300" height="300"><rect width="70" height="30" fill="#000"/><text x="6" y="22" font-size="20" fill="#fff" font-family="sans-serif">${k} ${oid.slice(0, 3)}</text></svg>`) }]).jpeg().toBuffer();
       tiles.push({ input: buf, left: (k % 8) * 304, top: Math.floor(k / 8) * 304 });
     }
   }
+  choices.both = bothAll.sort((a, b) => b[0] - a[0]).slice(0, 24).map(([, it]) => ({ id: it.id, n: it.n, p: it.h > it.w ? 1 : 0 }));
+  await fs.writeFile(path.join(OUT, 'choices.json'), JSON.stringify(choices));
   await sharp({ create: { width: 8 * 304, height: Math.ceil(tiles.length / 8) * 304, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 74 }).toFile(path.join(TMP, 'sheet.jpg'));
   console.log('CANDS ' + names.join('|'));
   console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64').match(/.{1,6000}/g).join('\n')); console.log('SHEET-END');
