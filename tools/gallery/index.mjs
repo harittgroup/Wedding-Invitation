@@ -90,7 +90,10 @@ async function main() {
           const b = d.detection.box;
           return [+(b.x / W).toFixed(4), +(b.y / H).toFixed(4), +(b.width / W).toFixed(4), +(b.height / H).toFixed(4), enc(d.descriptor)];
         });
-        items.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: exifTime(ex?.DateTimeOriginal || ex?.CreateDate), w, h });
+        const st = await sharp(small).stats();
+        const fcs = byId[f.id];
+        items.push({ id: f.id, k, n: f.name, f: f.folder || undefined, t: exifTime(ex?.DateTimeOriginal || ex?.CreateDate), w, h,
+          b: buf.length, q: +st.sharpness.toFixed(2), fc: fcs.length, fs: fcs.length ? Math.max(...fcs.map(x => x[3])) : 0 });
       } else {
         const { stdout } = await run('ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', file]);
         const p = JSON.parse(stdout), v = p.streams.find(s => s.codec_type === 'video') || {};
@@ -125,7 +128,12 @@ async function main() {
   const people = groups.map(g => ({ rep: [g.m[0].i, ...g.m[0].box], items: [...new Set(g.m.map(m => m.i))].sort((a, b) => a - b) }))
     .filter(p => p.items.length >= 3).sort((a, b) => b.items.length - a.items.length).slice(0, 60);
 
-  await fs.writeFile(path.join(ROOT, 'index.json'), JSON.stringify({ folder: FOLDER, generated: new Date().toISOString(), items, people }));
+  // Cover: a sharp landscape photo with a few clear faces, from the last day.
+  const lastDay = items.filter(i => i.t).map(i => i.t.slice(0, 10)).sort().pop();
+  const pick = items.filter(i => i.k === 'p' && i.w > i.h && i.fc >= 2 && i.fc <= 6 && (!lastDay || i.t?.startsWith(lastDay)))
+    .sort((a, b) => (b.q * (1 + b.fs * 4)) - (a.q * (1 + a.fs * 4)))[0] || items.find(i => i.k === 'p');
+  const cover = (await fs.readFile(path.join(ROOT, 'data.js'), 'utf8').catch(() => '')).match(/cover:\s*"([-\w]{20,})"/)?.[1] || pick?.id;
+  await fs.writeFile(path.join(ROOT, 'index.json'), JSON.stringify({ folder: FOLDER, generated: new Date().toISOString(), cover, items, people }));
   await fs.writeFile(path.join(ROOT, 'faces.json'), JSON.stringify({ byId }));
   console.log(`Wrote ${items.length} items, ${all.length} faces, ${people.length} people`);
 

@@ -2,15 +2,20 @@
   const G = window.GALLERY, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const body = document.body;
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
-  const FIRST = 40;                                   // photos shown per celebration before "Show all"
-  const img = (id, w, h) => `https://lh3.googleusercontent.com/d/${id}=w${w}${h ? '-h' + h : ''}`;
-  const alt = (id, w) => `https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
+  const EDGE = 'https://media.haritt.com';
+  const BEST = 16;
+  const bucket = px => [1280, 1920, 2560].find(b => b >= px) || 2560;
+  const img = (id, w, h) => `${EDGE}/img/${id}/w${w}${h ? '-h' + h : ''}`;
+  const direct = (id, w) => `https://lh3.googleusercontent.com/d/${id}=w${w}`;
+  const big = id => { const w = bucket(innerWidth * DPR), h = bucket(innerHeight * DPR); return img(id, w, h); };
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dur = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const fileName = it => `Pulkit-Varsha-${it.occ.name.replace(/\W+/g, '')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
+  const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}`;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  let items = [], people = [], mock = false, faces = null;
+  let items = [], people = [], mock = false, faces = null, coverId = G.cover;
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
 
   // ---------- Data ----------
@@ -21,16 +26,34 @@
       const d = await r.json();
       if (!d.items?.length) throw 0;
       items = d.items.map((it, i) => ({ ...it, i, r: it.w && it.h ? +(it.w / it.h).toFixed(3) : 1.333 }));
-      people = d.people || [];
+      people = d.people || []; coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
     items.forEach(it => {
       const o = occs.find(o => it.t && o.from && it.t >= o.from && it.t <= o.to)
-        || occs.find(o => it.f && it.f.toLowerCase().includes(o.name.toLowerCase()));
-      (o || more()).items.push(it); it.occ = o || more();
+        || occs.find(o => it.f && it.f.toLowerCase().includes(o.name.toLowerCase())) || more();
+      o.items.push(it); it.occ = o;
     });
+    occs.forEach(o => o.best = pickBest(o));
   }
   let moreOcc = null;
   const more = () => moreOcc || (occs.push(moreOcc = { id: 'more', name: 'More moments', line: 'Everything else worth remembering', items: [], tone: [30, 40] }), moreOcc);
+
+  // Best moments: sharp photos with clear faces, never two from the same few seconds.
+  function pickBest(o) {
+    const pics = o.items.filter(i => i.k === 'p');
+    if (pics.length <= BEST + 4) return pics;
+    const qs = pics.map(p => p.q || 0).sort((a, b) => a - b), qMax = qs[Math.floor(qs.length * .95)] || 1;
+    const score = p => p.ph ? rnd() : Math.min(1, (p.q || 0) / qMax) * (1 + Math.min(p.fc || 0, 6) * .12 + (p.fs || 0) * 2.5);
+    const ranked = pics.map(p => [score(p), p]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    const out = [], sec = t => t ? Date.parse(t + 'Z') / 1000 : null;
+    for (const p of ranked) {
+      if (out.length >= BEST) break;
+      const s = sec(p.t);
+      if (s && out.some(q => q.t && Math.abs(sec(q.t) - s) < 25)) continue;
+      out.push(p);
+    }
+    return out.sort((a, b) => a.i - b.i);
+  }
 
   function makeMock() {
     const counts = { haldi: [46, 4], mehndi: [38, 3], sangeet: [52, 6], lagan: [29, 2], wedding: [74, 5] };
@@ -38,7 +61,7 @@
       const [np, nv] = counts[o.id] || [10, 1];
       for (let k = 0; k < np + nv; k++) {
         const v = k < nv, r = v ? (rnd() < .6 ? .5625 : 1.778) : (rnd() < .66 ? .75 : rnd() < .85 ? 1.333 : 1);
-        items.push({ id: `${o.id}-${k}`, k: v ? 'v' : 'p', n: `${o.name} ${k + 1}`, r, d: v ? Math.round(15 + rnd() * 90) : 0, f: o.name,
+        items.push({ id: `${o.id}-${k}`, k: v ? 'v' : 'p', n: `${o.name}-${k + 1}.jpg`, r, d: v ? Math.round(15 + rnd() * 90) : 0, f: o.name,
           ph: { h: o.tone[0] + Math.round(rnd() * 24 - 12), s: o.tone[1], x: Math.round(rnd() * 80 + 10), y: Math.round(rnd() * 60 + 10) } });
       }
     });
@@ -51,52 +74,71 @@
   }
 
   const phStyle = p => `--h:${p.h};--s:${p.s};--x:${p.x}%;--y:${p.y}%`;
-  const bgOf = (it, w) => it.ph ? '' : `background-image:url("${img(it.id, w)}")`;
+  const bgOf = (it, w) => it.ph ? phStyle(it.ph) : `background-image:url("${img(it.id, w)}"),url("${direct(it.id, w)}")`;
+
+  // ---------- Favourites ----------
+  const FKEY = 'pv-favourites';
+  const favs = new Set(JSON.parse(localStorage.getItem(FKEY) || '[]'));
+  function toggleFav(it) {
+    favs.has(it.id) ? favs.delete(it.id) : favs.add(it.id);
+    localStorage.setItem(FKEY, JSON.stringify([...favs]));
+    $$(`.tile[data-i="${it.i}"]`).forEach(t => t.classList.toggle('is-fav', favs.has(it.id)));
+    syncFavPill(true);
+    if (!V.hidden && list[idx] === it) syncFavBtn();
+    if (view === 'favs') { if (favs.size) showSet(favSet(), 'favs'); else clearFound(); }
+  }
+  const favSet = () => new Set(items.filter(i => favs.has(i.id)).map(i => i.i));
+  function syncFavPill(bump) {
+    const n = items.filter(i => favs.has(i.id)).length, p = $('#fav-pill');
+    p.hidden = !n || view === 'favs'; $('#fav-count').textContent = n;
+    if (bump && n) { p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
+  }
 
   // ---------- Render ----------
   function tile(it) {
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
-      : `<img src="${img(it.id, it.k === 'v' ? 720 : 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${alt(it.id, 640)}'}">`;
-    const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : '';
-    return `<button class="tile${it.k === 'v' ? ' v' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}</button>`;
+      : `<img src="${img(it.id, 640)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}">`;
+    const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
+    return `<button class="tile${it.k === 'v' ? ' v' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}</button>`;
   }
-  const coverOf = o => items.find(it => it.id === o.cover) || o.items.find(it => it.k === 'p' && it.r > 1.2) || o.items.find(it => it.k === 'p') || o.items[0];
+  const coverOf = o => items.find(it => it.id === o.cover) || o.best.find(it => it.r > 1.2) || o.best[0] || o.items[0];
   const countLine = o => { const p = o.items.filter(i => i.k === 'p').length, v = o.items.length - p; return [p && plural(p, 'photo'), v && plural(v, 'video')].filter(Boolean).join(' · '); };
 
   function render() {
     const list = occs.filter(o => o.items.length);
     const photos = items.filter(i => i.k === 'p').length, vids = items.length - photos;
     $('#cover-date').textContent = `${G.date} · ${G.place}`;
-    $('#cel-sub').textContent = `${plural(photos, 'photo')} and ${plural(vids, 'video')} from ${list.length} days of celebration.`;
+    $('#cel-sub').textContent = `${plural(photos, 'photo')}${vids ? ` and ${plural(vids, 'video')}` : ''} across ${list.length} celebrations.`;
 
-    const c = items.find(it => it.id === G.cover) || coverOf(occs.find(o => o.id === 'wedding')) || items[0];
+    const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
     if (c.ph) { cov.classList.add('ph'); cov.setAttribute('style', phStyle({ ...c.ph, s: 45 })); ready(); }
-    else { const pre = new Image(); pre.onload = pre.onerror = ready; pre.src = img(c.id, Math.round(innerWidth * DPR), Math.round(innerHeight * DPR)); cov.style.backgroundImage = `url("${pre.src}")`; }
+    else { const pre = new Image(); pre.onload = pre.onerror = ready; pre.src = big(c.id); cov.style.backgroundImage = `url("${pre.src}"),url("${direct(c.id, 1920)}")`; }
     setTimeout(ready, 2500);
 
     $('#chapters').innerHTML = list.map(o => { const cv = coverOf(o); return `
-      <a class="chapter" href="#${o.id}"><span class="bg${cv.ph ? ' ph' : ''}" style="${cv.ph ? phStyle(cv.ph) : bgOf(cv, 600)}"></span>
+      <a class="chapter" href="#${o.id}"><span class="bg${cv.ph ? ' ph' : ''}" style="${bgOf(cv, 640)}"></span>
       <span class="chapter-t"><b>${esc(o.name)}</b><small>${countLine(o)}</small></span></a>`; }).join('');
 
     $('#occ-track').innerHTML = list.map(o => `<a class="occ" href="#${o.id}" data-id="${o.id}">${esc(o.name)}<small data-c>${o.items.length}</small></a>`).join('');
 
     $('#sections').innerHTML = list.map(o => {
-      const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p');
+      const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p'), hasMore = pics.length > o.best.length;
       return `<section class="occasion" id="${o.id}" aria-labelledby="h-${o.id}">
-        <div class="banner"><div class="banner-in"><span class="bg${cv.ph ? ' ph' : ''}" style="${cv.ph ? phStyle(cv.ph) : bgOf(cv, 1600)}"></span>
+        <div class="banner"><div class="banner-in"><span class="bg${cv.ph ? ' ph' : ''}" style="${bgOf(cv, 1920)}"></span>
           <div class="banner-t"><h2 id="h-${o.id}">${esc(o.name)}</h2><p>${esc(o.line || '')}</p>
-          ${pics.length ? `<button class="btn glass" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Play slideshow</button>` : ''}</div></div></div>
+          <div class="banner-btns">${pics.length ? `<button class="btn glass" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Slideshow</button><button class="btn glass" type="button" data-dl-occ="${o.id}"><svg><use href="#i-down"/></svg>Download</button>` : ''}</div></div></div></div>
         <div class="chapter-body">
           ${vids.length ? `<div class="sub vids"><h3>Videos</h3><span data-vc>${vids.length}</span></div><div class="videos">${vids.map(tile).join('')}</div>` : ''}
-          ${pics.length ? `<div class="sub"><h3>Photos</h3><span data-pc>${pics.length}</span></div>
-          <div class="grid" data-grid="${o.id}">${pics.slice(0, FIRST).map(tile).join('')}</div>
-          ${pics.length > FIRST ? `<div class="more"><button class="btn line" type="button" data-more="${o.id}">Show all ${pics.length} photos</button></div>` : ''}` : ''}
-          <p class="occ-empty" hidden>You are not in any ${esc(o.name)} photos yet.</p>
+          ${pics.length ? `
+          <div class="best-wrap"><div class="sub"><h3>${hasMore ? 'Best moments' : 'Photos'}</h3><span>${hasMore ? `${o.best.length} of ${pics.length}` : pics.length}</span></div>
+            <div class="grid">${o.best.map(tile).join('')}</div>
+            ${hasMore ? `<div class="see-all"><button class="btn line" type="button" data-all="${o.id}">See all ${pics.length} photos</button></div>` : ''}</div>
+          <div class="all-wrap" data-allwrap="${o.id}" ${hasMore ? 'hidden' : 'hidden data-same'}><div class="sub"><h3>All photos</h3><span data-pc>${pics.length}</span></div><div class="grid" data-grid="${o.id}"></div></div>` : ''}
+          <p class="occ-empty" hidden>No ${esc(o.name)} photos here.</p>
         </div></section>`;
     }).join('');
 
-    // People row
     $('#people').insertAdjacentHTML('beforeend', people.map((p, k) => {
       let st = '';
       if (p.ph) st = phStyle(p.ph);
@@ -104,15 +146,16 @@
         const [i, x, y, w, h] = p.rep, it = items[i], W = it.w, H = it.h;
         const side = Math.min(Math.max(w * W, h * H) * 1.8, W, H), cx = (x + w / 2) * W, cy = (y + h / 2) * H;
         const left = Math.max(0, Math.min(W - side, cx - side / 2)), top = Math.max(0, Math.min(H - side, cy - side / 2));
-        st = `background-image:url("${img(it.id, 900)}");background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : left / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : top / (H - side) * 100).toFixed(1)}%`;
+        st = `background-image:url("${img(it.id, 1280)}");background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : left / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : top / (H - side) * 100).toFixed(1)}%`;
       }
       return `<button class="person" type="button" data-person="${k}"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span><b>${plural(p.items.length, 'photo')}</b></button>`;
     }).join(''));
+    syncFavPill();
   }
 
-  function ready() { if (body.classList.contains('loading')) { body.classList.remove('loading'); openFromHash(); } }
+  function ready() { if (body.classList.contains('loading')) { body.classList.remove('loading'); fromHash(); } }
 
-  // ---------- Interactions ----------
+  // ---------- Helpers ----------
   const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2600); };
   let locks = 0, sy = 0;
   const lock = () => { if (!locks++) { sy = scrollY; body.classList.add('locked'); } };
@@ -120,43 +163,50 @@
 
   function expand(id) {
     const o = occs.find(o => o.id === id), g = $(`[data-grid="${id}"]`);
-    if (!g || g.dataset.full) return;
-    g.insertAdjacentHTML('beforeend', o.items.filter(i => i.k === 'p').slice(FIRST).map(tile).join(''));
-    g.dataset.full = 1; $(`[data-more="${id}"]`)?.parentElement.remove();
+    if (!g) return;
+    if (!g.dataset.full) { g.innerHTML = o.items.filter(i => i.k === 'p').map(tile).join(''); g.dataset.full = 1; }
+    return g;
   }
 
-  // Filter by person
-  let filtered = null;
-  function showFound(set, face) {
-    filtered = items.filter(it => set.has(it.i));
+  // ---------- Filter views (person, selfie, favourites) ----------
+  let filtered = null, view = null, viewLabel = '';
+  function showSet(set, kind, face) {
+    view = kind; filtered = items.filter(it => set.has(it.i));
     occs.forEach(o => expand(o.id));
     $$('.tile').forEach(t => t.classList.toggle('me', set.has(+t.dataset.i)));
     $('#sections').classList.add('filtering');
     occs.filter(o => o.items.length).forEach(o => {
       const sec = document.getElementById(o.id), n = o.items.filter(i => set.has(i.i)), np = n.filter(i => i.k === 'p').length, nv = n.length - np;
-      sec.querySelector('.occ-empty').hidden = n.length > 0;
-      sec.querySelector('[data-pc]') && (sec.querySelector('[data-pc]').textContent = np);
-      sec.querySelector('[data-vc]') && (sec.querySelector('[data-vc]').textContent = nv);
-      sec.querySelectorAll('.sub').forEach(s => s.hidden = s.classList.contains('vids') ? !nv : !np);
-      $(`.occ[data-id="${o.id}"] [data-c]`).textContent = n.length;
+      sec.hidden = !n.length;
+      const pc = sec.querySelector('[data-pc]'), vc = sec.querySelector('[data-vc]');
+      if (pc) pc.textContent = np; if (vc) vc.textContent = nv;
+      sec.querySelectorAll('.sub').forEach(s => { if (s.classList.contains('vids')) s.hidden = !nv; });
+      const aw = sec.querySelector('.all-wrap'); if (aw) aw.hidden = !np;
+      $(`.occ[data-id="${o.id}"] [data-c]`).textContent = n.length; $(`.occ[data-id="${o.id}"]`).hidden = !n.length;
     });
-    $('#found-face').setAttribute('style', face || ''); $('#found-face').classList.toggle('ph', (face || '').includes('--h'));
-    $('#found-count').textContent = `You are in ${filtered.length} ${filtered.length === 1 ? 'memory' : 'memories'}`;
+    const ff = $('#found-face');
+    if (kind === 'favs') { ff.setAttribute('style', ''); ff.className = 'found-face heart'; ff.innerHTML = '<svg><use href="#i-heart"/></svg>'; }
+    else { ff.innerHTML = ''; ff.className = 'found-face' + ((face || '').includes('--h') ? ' ph' : ''); ff.setAttribute('style', face || ''); }
+    const n = filtered.length;
+    $('#found-count').textContent = kind === 'favs' ? `Your favourites · ${n}` : `You are in ${n} ${n === 1 ? 'memory' : 'memories'}`;
+    viewLabel = kind === 'favs' ? 'your favourites' : 'photos of you';
     $('#found-split').textContent = occs.map(o => [o.name, o.items.filter(i => set.has(i.i)).length]).filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(' · ');
-    $('#found').hidden = false;
+    $('#found').hidden = false; syncFavPill();
     $('#occ-nav').scrollIntoView({ behavior: 'smooth' });
   }
   function clearFound() {
-    filtered = null; $('#found').hidden = true; $('#sections').classList.remove('filtering');
+    filtered = null; view = null; $('#found').hidden = true; $('#sections').classList.remove('filtering');
     $$('.person').forEach(p => p.classList.remove('on'));
     occs.filter(o => o.items.length).forEach(o => {
       const sec = document.getElementById(o.id);
-      sec.querySelector('.occ-empty').hidden = true;
+      sec.hidden = false;
       sec.querySelectorAll('.sub').forEach(s => s.hidden = false);
-      sec.querySelector('[data-pc]') && (sec.querySelector('[data-pc]').textContent = o.items.filter(i => i.k === 'p').length);
-      sec.querySelector('[data-vc]') && (sec.querySelector('[data-vc]').textContent = o.items.filter(i => i.k === 'v').length);
-      $(`.occ[data-id="${o.id}"] [data-c]`).textContent = o.items.length;
+      const aw = sec.querySelector('.all-wrap'); if (aw && !aw.dataset.open) aw.hidden = true;
+      const pc = sec.querySelector('[data-pc]'), vc = sec.querySelector('[data-vc]');
+      if (pc) pc.textContent = o.items.filter(i => i.k === 'p').length; if (vc) vc.textContent = o.items.filter(i => i.k === 'v').length;
+      $(`.occ[data-id="${o.id}"] [data-c]`).textContent = o.items.length; $(`.occ[data-id="${o.id}"]`).hidden = false;
     });
+    syncFavPill();
   }
 
   // ---------- Viewer ----------
@@ -165,9 +215,9 @@
   function slideHTML(it) {
     if (it.ph) return `<span class="ph" style="${phStyle(it.ph)};--r:${it.r}"></span>`;
     if (it.k === 'v') return `<iframe src="https://drive.google.com/file/d/${it.id}/preview" style="--r:${it.r}" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`;
-    const W = Math.round(Math.min(2400, innerWidth * DPR)), H = Math.round(Math.min(2400, innerHeight * DPR));
-    return `<img src="${img(it.id, W, H)}" alt="Photo from ${esc(it.occ.name)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${alt(it.id, 1600)}'}">`;
+    return `<img src="${big(it.id)}" alt="Photo from ${esc(it.occ.name)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 1920)}'}">`;
   }
+  const syncFavBtn = () => { const it = list[idx], b = $('#v-fav'); b.hidden = it.k === 'v'; b.setAttribute('aria-pressed', favs.has(it.id)); b.querySelector('span').textContent = favs.has(it.id) ? 'Saved' : 'Favourite'; };
   function show(fade) {
     const it = list[idx];
     const old = stage.querySelector('.v-slide:not(.out)');
@@ -178,11 +228,12 @@
     if (fade && im && !im.complete) { im.onload = done; im.addEventListener('error', done, { once: true }); } else requestAnimationFrame(done);
     if (!fade && old) old.remove();
     $('#v-meta').innerHTML = `<b>${esc(it.occ.name)}</b>${idx + 1} of ${list.length}`;
-    $('#v-dl').href = it.ph ? '#' : `https://drive.usercontent.google.com/download?id=${it.id}&export=download`;
+    $('#v-dl').href = it.ph ? '#' : dlUrl(it);
     $('#v-dl span').textContent = it.k === 'v' ? 'Download video' : 'Download';
     $('#v-prev').disabled = idx === 0; $('#v-next').disabled = idx === list.length - 1;
-    const nx = list[idx + 1]; if (nx && !nx.ph && nx.k === 'p') new Image().src = img(nx.id, Math.round(Math.min(2400, innerWidth * DPR)), Math.round(Math.min(2400, innerHeight * DPR)));
-    history.replaceState(null, '', mock ? location.pathname : `#p=${it.id}`);
+    syncFavBtn();
+    const nx = list[idx + 1]; if (nx && !nx.ph && nx.k === 'p') new Image().src = big(nx.id);
+    if (!mock) history.replaceState(null, '', `#p=${it.id}`);
   }
   const go = (d, fade) => { const n = idx + d; if (n < 0 || n >= list.length) { if (playing) stop(); return false; } idx = n; show(fade); return true; };
   function open(it, from) {
@@ -202,7 +253,77 @@
   }
   function stop() { playing = false; clearTimeout(playT); clearTimeout(chromeT); V.classList.remove('playing', 'chrome-off'); $('#v-play span').textContent = 'Slideshow'; }
   function hideChrome() { clearTimeout(chromeT); V.classList.remove('chrome-off'); if (playing) chromeT = setTimeout(() => V.classList.add('chrome-off'), 2500); }
-  function openFromHash() { const m = location.hash.match(/^#p=([-\w]+)/); const it = m && items.find(i => i.id === m[1]); if (it) open(it); }
+
+  // ---------- Download all (zip on the device, or a link by email) ----------
+  const D = $('#dl');
+  let dlSet = [], dlLabel = '', dlLink = '';
+  const dstep = s => D.querySelectorAll('[data-dstep]').forEach(el => el.hidden = el.dataset.dstep !== s);
+  function openDl(set, label, link, fromMail) {
+    dlSet = set.filter(i => i.k === 'p'); dlLabel = label; dlLink = link;
+    const n = dlSet.length, mb = Math.round(dlSet.reduce((s, i) => s + (i.b || 4.5e6), 0) / 1e6);
+    $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
+    $('#dl-sub').textContent = `${label[0].toUpperCase() + label.slice(1)} · about ${mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'}. Videos download one by one from the viewer.`;
+    $('#dl-mail').hidden = !!fromMail; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'Open the link later on Wi-Fi. The download starts by itself.';
+    dstep('ask'); D.hidden = false; lock();
+  }
+  const closeDl = () => { if (D.hidden) return; D.hidden = true; unlock(); };
+  const linkFor = (kind, val) => `${location.origin}${location.pathname}#zip=${kind}:${val}`;
+
+  let swReady = null;
+  if ('serviceWorker' in navigator && !mock) swReady = navigator.serviceWorker.register('sw.js', { type: 'module' }).then(() => navigator.serviceWorker.ready).catch(() => null);
+  navigator.serviceWorker?.addEventListener('message', e => {
+    const d = e.data || {}; if (d.type !== 'zip-progress') return;
+    if (d.total) { $('#dl-progress').textContent = `Added ${d.done} of ${d.total} photos`; $('#dl-bar').style.width = (d.done / d.total * 100) + '%'; }
+    if (d.finished) { $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are saved in your Downloads folder.'; dstep('done'); }
+  });
+
+  async function zipNow() {
+    if (mock) { toast('Downloads start working once the real photos are in'); return; }
+    const name = `Pulkit-Varsha-${dlLabel.replace(/\W+/g, '-')}.zip`.replace(/-+/g, '-');
+    const files = dlSet.map(it => ({ url: dlUrl(it), name: fileName(it) }));
+    dstep('busy'); $('#dl-progress').textContent = 'Starting…'; $('#dl-bar').style.width = '2%';
+    const sw = swReady && await swReady;
+    if (sw?.active && navigator.serviceWorker.controller) {
+      const token = Math.random().toString(36).slice(2);
+      await new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = res; sw.active.postMessage({ type: 'zip', token, name, files }, [ch.port2]); });
+      const a = document.createElement('a'); a.href = `zip/${token}/${name}`; a.download = name; document.body.append(a); a.click(); a.remove();
+      return;
+    }
+    // Fallback: build the zip in memory, in parts so phones don't run out of memory.
+    const { downloadZip } = await import('./vendor/client-zip.js');
+    const parts = []; for (let i = 0; i < files.length; i += 60) parts.push(files.slice(i, i + 60));
+    let done = 0;
+    for (const [pi, part] of parts.entries()) {
+      async function* gen() { for (const f of part) { const r = await fetch(f.url).catch(() => null); done++; $('#dl-progress').textContent = `Added ${done} of ${files.length} photos`; $('#dl-bar').style.width = (done / files.length * 100) + '%'; if (r?.ok) yield { name: f.name, input: r }; } }
+      const blob = await downloadZip(gen()).blob();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = parts.length > 1 ? name.replace('.zip', `-part-${pi + 1}.zip`) : name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+    }
+    $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = parts.length > 1 ? `Saved as ${parts.length} zip files in your Downloads.` : 'Your photos are saved in your Downloads folder.'; dstep('done');
+  }
+
+  async function sendMail(e) {
+    e.preventDefault();
+    const to = $('#dl-email').value.trim(), note = $('#dl-note'), btn = $('#dl-send');
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) { note.className = 'form-note err'; note.textContent = 'Please enter a valid email address.'; $('#dl-email').focus(); return; }
+    if (mock) { note.className = 'form-note'; note.textContent = 'Email links start working once the real photos are in.'; return; }
+    btn.disabled = true; btn.querySelector('span').textContent = 'Sending…';
+    try {
+      const r = await fetch(`${EDGE}/mail`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel }) });
+      const d = await r.json().catch(() => ({}));
+      if (!d.ok) throw new Error(d.error || 'Could not send. Please try again.');
+      $('#done-title').textContent = 'Check your email'; $('#done-text').textContent = `We sent the download link to ${to}. It can take a minute to arrive.`; dstep('done');
+    } catch (err) { note.className = 'form-note err'; note.textContent = err.message; }
+    btn.disabled = false; btn.querySelector('span').textContent = 'Send';
+  }
+
+  function fromHash() {
+    const h = decodeURIComponent(location.hash);
+    const p = h.match(/^#p=([-\w]+)/); if (p) { const it = items.find(i => i.id === p[1]); if (it) open(it); return; }
+    const z = h.match(/^#zip=(\w+):(.+)$/); if (!z) return;
+    if (z[1] === 'occ') { const o = occs.find(o => o.id === z[2]); if (o) openDl(o.items, o.name + ' photos', location.href, true); }
+    if (z[1] === 'ids') { const ids = new Set(z[2].split('.')); const set = items.filter(i => ids.has(i.id)); if (set.length) openDl(set, 'your photos', location.href, true); }
+  }
 
   // ---------- Selfie search ----------
   const sheet = $('#sheet');
@@ -220,12 +341,13 @@
     return api = fa;
   }
   const decode = b64 => { const b = atob(b64), a = new Float32Array(b.length); for (let i = 0; i < b.length; i++) a[i] = ((b.charCodeAt(i) << 24) >> 24) / 400; return a; };
+  const none = (t, x) => { $('#none-title').textContent = t; $('#none-text').textContent = x; step('none'); };
   async function search(file) {
     const url = URL.createObjectURL(file);
     $('#selfie').src = url; step('scan'); note('Getting ready…', 8);
     const faceStyle = `background-image:url("${url}")`;
     if (mock) {
-      let p = 8; const t = setInterval(() => { p += 4; note(`Checking ${Math.round(items.length * p / 100)} of ${items.length} photos`, p); if (p >= 100) { clearInterval(t); closeSheet(); showFound(new Set(people[0].items), faceStyle); } }, 60);
+      let p = 8; const t = setInterval(() => { p += 4; note(`Checking ${Math.round(items.length * p / 100)} of ${items.length} photos`, p); if (p >= 100) { clearInterval(t); closeSheet(); showSet(new Set(people[0].items), 'me', faceStyle); } }, 60);
       return;
     }
     try {
@@ -233,44 +355,50 @@
       note('Reading your face…', 55);
       const im = $('#selfie'); await im.decode();
       const me = await fa.detectSingleFace(im, new fa.SsdMobilenetv1Options({ minConfidence: .4 })).withFaceLandmarks().withFaceDescriptor();
-      if (!me) { $('#none-title').textContent = "We couldn't see a face"; $('#none-text').textContent = 'Try again in good light, looking straight at the camera.'; step('none'); return; }
+      if (!me) return none("We couldn't see a face", 'Try again in good light, looking straight at the camera.');
       note(`Checking ${items.length} photos…`, 80);
       const pos = new Map(items.map(it => [it.id, it.i])), hit = new Set();
-      for (const [id, list] of Object.entries(fj.byId)) {
+      for (const [id, fl] of Object.entries(fj.byId)) {
         if (!pos.has(id)) continue;
-        for (const f of list) { const d = decode(f[4]); let s = 0; for (let k = 0; k < 128; k++) s += (d[k] - me.descriptor[k]) ** 2; if (Math.sqrt(s) < .5) { hit.add(pos.get(id)); break; } }
+        for (const f of fl) { const d = decode(f[4]); let s = 0; for (let k = 0; k < 128; k++) s += (d[k] - me.descriptor[k]) ** 2; if (Math.sqrt(s) < .5) { hit.add(pos.get(id)); break; } }
       }
       note('Done', 100);
-      if (!hit.size) { $('#none-title').textContent = 'No photos found yet'; $('#none-text').textContent = 'Try a clearer selfie, or tap your face in the list instead.'; step('none'); return; }
-      closeSheet(); showFound(hit, faceStyle);
-    } catch (e) { console.error(e); $('#none-title').textContent = 'Something went wrong'; $('#none-text').textContent = 'Check your internet and try again.'; step('none'); }
+      if (!hit.size) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
+      closeSheet(); showSet(hit, 'me', faceStyle);
+    } catch (e) { console.error(e); none('Something went wrong', 'Check your internet and try again.'); }
   }
 
   // ---------- Wire up ----------
   function wire() {
     document.addEventListener('click', e => {
+      const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
       const t = e.target.closest('.tile'); if (t) return open(items[+t.dataset.i]);
       const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
-      const m = e.target.closest('[data-more]'); if (m) return expand(m.dataset.more);
-      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); return showFound(new Set(people[+p.dataset.person].items), p.querySelector('.ring').getAttribute('style')); }
+      const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
+      const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
+      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); return showSet(new Set(people[+p.dataset.person].items), 'me', p.querySelector('.ring').getAttribute('style')); }
       if (e.target.closest('[data-find]')) return openSheet();
     });
     $('#found-clear').onclick = clearFound;
+    $('#found-dl').onclick = () => openDl(filtered, viewLabel, linkFor('ids', filtered.filter(i => i.k === 'p').map(i => i.id).join('.')));
+    $('#fav-pill').onclick = () => showSet(favSet(), 'favs');
     sheet.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
     sheet.querySelector('[data-retry]').onclick = () => step('ask');
     sheet.querySelectorAll('[data-pick]').forEach(inp => inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) search(f); });
+    D.querySelectorAll('[data-dl-close]').forEach(b => b.onclick = closeDl);
+    $('#dl-now').onclick = zipNow;
+    $('#dl-mail').onsubmit = sendMail;
 
     $('#v-prev').onclick = () => { stop(); go(-1); }; $('#v-next').onclick = () => { stop(); go(1); };
     $('[data-v-close]').onclick = close;
     $('#v-play').onclick = () => playing ? stop() : play();
+    $('#v-fav').onclick = () => toggleFav(list[idx]);
     $('#v-dl').onclick = e => { if (list[idx].ph) { e.preventDefault(); toast('Downloads start working once the real photos are in'); } };
     $('#v-share').onclick = async () => {
-      const it = list[idx], url = `${location.origin}${location.pathname}${it.ph ? '' : '#p=' + it.id}`;
-      const text = `${G.couple} · ${it.occ.name}`;
+      const it = list[idx], url = `${location.origin}${location.pathname}${it.ph ? '' : '#p=' + it.id}`, text = `${G.couple} · ${it.occ.name}`;
       if (navigator.share) { try { await navigator.share({ title: text, url }); } catch {} }
-      else open_(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`);
+      else window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`, '_blank', 'noopener');
     };
-    const open_ = u => window.open(u, '_blank', 'noopener');
     V.addEventListener('pointermove', hideChrome);
     let sx = null, sy0 = null;
     stage.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy0 = e.touches[0].clientY; }, { passive: true });
@@ -278,15 +406,16 @@
       if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy0; sx = null;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { stop(); go(dx < 0 ? 1 : -1); }
       else if (dy > 90) close();
-      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) { stop(); } else V.classList.toggle('chrome-off'); }
+      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else V.classList.toggle('chrome-off'); }
     });
     stage.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches && e.target === stage) close(); });
 
     addEventListener('keydown', e => {
       if (!V.hidden) { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') { stop(); go(-1); } if (e.key === 'ArrowRight') { stop(); go(1); } if (e.key === ' ') { e.preventDefault(); playing ? stop() : play(); } }
+      else if (!D.hidden && e.key === 'Escape') closeDl();
       else if (!sheet.hidden && e.key === 'Escape') closeSheet();
     });
-    addEventListener('hashchange', openFromHash);
+    addEventListener('hashchange', fromHash);
 
     const links = $$('.occ');
     const io = new IntersectionObserver(es => es.forEach(e => {

@@ -108,7 +108,7 @@ h1 em{font-style:italic;font-weight:600;color:var(--gold-l);font-size:.8em}
 .found-inner{max-width:1240px;margin:auto;padding:10px var(--pad);display:flex;align-items:center;gap:14px}
 .found-inner p{margin:0;line-height:1.35;flex:1;min-width:0}
 .found-inner b{display:block;color:var(--wine);font-weight:600}
-.found-inner span{font-size:12.5px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.found-inner p span{font-size:12.5px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .found-face{width:44px;height:44px;border-radius:50%;background:#e9d6ad center/cover;box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--gold);flex:none}
 
 /* Chapter sections */
@@ -262,3 +262,44 @@ main{padding-bottom:20px}
   .v-act{min-width:80px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+
+/* Best moments / all photos */
+.see-all{display:flex;justify-content:center;margin:26px 0 0}
+.all-wrap[hidden]{display:none}
+.filtering .best-wrap{display:none}
+.filtering .all-wrap{display:block!important}
+.filtering .see-all{display:none}
+
+/* Favourite heart on tiles */
+.fav{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;background:#1a0a0d55;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transform:scale(.85);transition:opacity .25s,transform .35s var(--ease),background .25s;z-index:2}
+.fav svg{width:18px;height:18px;stroke-width:1.8}
+.tile:hover .fav,.tile:focus-within .fav{opacity:1;transform:none}
+.tile.is-fav .fav{opacity:1;transform:none;background:var(--wine)}
+.tile.is-fav .fav svg,.v-act[aria-pressed="true"] svg{fill:currentColor}
+@media (hover:none){.fav{opacity:.95;transform:none;width:30px;height:30px;top:6px;right:6px}.fav svg{width:16px;height:16px}}
+.v-act[aria-pressed="true"]{color:#f0a3ae}
+.fav-pill{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;z-index:25;display:flex;align-items:center;gap:10px;height:50px;padding:0 20px 0 18px;border-radius:999px;background:var(--wine);color:var(--cream);font-weight:600;font-size:14.5px;box-shadow:0 16px 32px -12px #4a0f1caa,inset 0 0 0 1px #ffffff1c;animation:rise .5s var(--ease)}
+.fav-pill svg{fill:currentColor;width:18px;height:18px}
+.fav-pill b{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#fbe9bd;color:var(--wine);font-size:12.5px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.fav-pill.bump{animation:bump .45s var(--ease)}
+@keyframes bump{40%{transform:scale(1.08)}}
+
+/* Found banner actions */
+.found-inner .btn.wine{height:40px}
+@media (max-width:700px){.found-inner #found-dl span{display:none}.found-inner #found-dl{width:40px;padding:0}}
+
+/* Download sheet */
+.or{display:flex;align-items:center;gap:12px;margin:24px 0 12px!important;max-width:none!important;font-size:12.5px;color:var(--muted)}
+.or::before,.or::after{content:"";flex:1;height:1px;background:#d8bd8288}
+.mail-row{display:flex;gap:8px}
+.mail-row input{flex:1;min-width:0;height:52px;border-radius:999px;border:1.5px solid #d8bd82;background:#fff;padding:0 20px;font-size:15px;color:var(--ink);outline:0;transition:border-color .2s,box-shadow .2s}
+.mail-row input:focus{border-color:var(--wine);box-shadow:0 0 0 3px #7a1a2c1f}
+.mail-row input::placeholder{color:#9a8875}
+.mail-row .btn{flex:none;padding:0 18px}
+.form-note{font-size:12.5px;margin-top:12px!important}
+.form-note.err{color:#a2122a}
+.scan-ring.ok{background:var(--wine);color:var(--cream)}
+.banner-btns{display:flex;gap:10px;flex-wrap:wrap}
+.found-face.heart{display:grid;place-items:center;background:var(--wine);color:var(--cream)}
+.found-face.heart svg{width:20px;height:20px;fill:currentColor}
+.found-inner .icon-btn{flex:none}
