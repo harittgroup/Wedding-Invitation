@@ -107,7 +107,18 @@ const used = new Set();
 for (const o of G.occasions) {
   const list = shown.filter(it => it.occ === o.id);
   if (!list.length) continue;
-  const pick = best(list.filter(it => !used.has(it.id)), 3); if (!pick.length) continue;
+  let pick;
+  const forced = (ART.occ?.[o.id] || []).map(byName).filter(Boolean);
+  if (forced.length) pick = forced;
+  else if (o.id === 'anniversary') {
+    // Their day: the two faces seen most at the anniversary (not the couple) lead.
+    const gs = new Set(idx.couple.groom.items), bs = new Set(idx.couple.bride.items);
+    const cnt = idx.people.map((p, k) => ({ k, set: new Set(p.items), n: list.filter(it => p.items.includes(it.i)).length, cpl: p.items.filter(i => gs.has(i) || bs.has(i)).length / p.items.length })).filter(p => p.cpl < .5).sort((a, b) => b.n - a.n).slice(0, 2);
+    const sc = it => cnt.filter(p => p.set.has(it.i)).length * 3 - (it.gf ? 2 : 0) + (it.q || 0) + (it.fc >= 2 && it.fc <= 4 ? 1 : 0);
+    pick = [...list].sort((a, b) => sc(b) - sc(a)).slice(0, 3);
+    console.log(`PARENTS ${cnt.map(p => p.k + ':' + p.n).join(' ')}`);
+  } else pick = best(list.filter(it => !used.has(it.id)), 3);
+  if (!pick.length) continue;
   pick.forEach(p => used.add(p.id));
   const cp = pick[1] || pick[0], card = await save((await faceCrop(cp, boxesOf(cp).length ? boxesOf(cp) : allBoxes(cp), 900, 1290, { focusY: .34, fill: .3 })).composite([{ input: vignette(900, 1290, .35) }]), `card-${o.id}.jpg`);
   // Banner (desktop): text side on the left in deep wine, the moments on the right melting into it.
@@ -128,6 +139,20 @@ for (const o of G.occasions) {
   const bannerM = await save(top1.composite([{ input: fade }]), `banner-${o.id}-m.jpg`);
   manifest.occ[o.id] = { card, banner, bannerM, from: pick.map(p => p.n) };
   console.log(`ART ${o.id}: ${pick.map(p => p.n).join(', ')}`);
+}
+
+// ---------- candidate sheet (to choose by eye): top photos per function with their names ----------
+if (process.env.CAND) {
+  const tiles = [], names = [];
+  for (const oid of process.env.CAND.split(',')) {
+    const list = shown.filter(it => it.occ === oid);
+    const top = best(list, 400).slice(0, 30);
+    for (const it of top) { names.push(`${oid}:${tiles.length}:${it.n}`); const k = tiles.length; tiles.push({ input: await sharp(Buffer.from(await (await fetch(`https://lh3.googleusercontent.com/d/${it.id}=w400`)).arrayBuffer())).rotate().resize(300, 220, { fit: 'cover' }).composite([{ input: Buffer.from(`<svg width="300" height="220"><rect width="44" height="30" fill="#000"/><text x="6" y="22" font-size="20" fill="#fff" font-family="sans-serif">${k}</text></svg>`) }]).jpeg().toBuffer(), left: (k % 8) * 304, top: Math.floor(k / 8) * 224 }); }
+  }
+  await sharp({ create: { width: 8 * 304, height: Math.ceil(tiles.length / 8) * 224, channels: 3, background: '#fff' } }).composite(tiles).jpeg({ quality: 78 }).toFile(path.join(TMP, 'sheet.jpg'));
+  console.log('CANDS ' + names.join('|'));
+  console.log('SHEET-BEGIN'); console.log((await fs.readFile(path.join(TMP, 'sheet.jpg'))).toString('base64')); console.log('SHEET-END');
+  process.exit(0);
 }
 
 // ---------- cover: couple cut-out over a soft, blurred celebration ----------
@@ -225,12 +250,13 @@ await bestFace('bride', bn, bSet, RB);
 const coupleIdx = new Set([...idx.couple.groom.items, ...idx.couple.bride.items]);
 let extra = 0;
 for (const [k, p] of idx.people.entries()) {
-  if (extra >= 2 || p.items.length < 250) break;
+  if (extra >= 5 || p.items.length < 60) break;
   const overlap = p.items.filter(i => coupleIdx.has(i)).length / p.items.length;
-  if (overlap > .35) continue;
+  if (overlap > .6) continue;
   const repIt = items[p.rep[0]], rf = (byId[repIt.id] || []).map(f => [Math.abs(f[0] - p.rep[1]) + Math.abs(f[1] - p.rep[2]), f]).sort((a, b) => a[0] - b[0])[0]?.[1];
   if (!rf) continue;
-  await bestFace(`p${k}`, '', p.items.map(i => items[i]), dec(rf[4]));
+  const rd = dec(rf[4]); if (dist(rd, RG) < .45 || dist(rd, RB) < .45) continue;
+  await bestFace(`p${k}`, '', p.items.map(i => items[i]), rd);
   extra++;
 }
 

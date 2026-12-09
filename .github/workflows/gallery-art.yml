@@ -1,6 +1,9 @@
 name: Gallery art
 on:
   workflow_dispatch:
+    inputs:
+      cand:
+        required: false
 permissions:
   contents: write
 concurrency: gallery-art
@@ -20,7 +23,7 @@ jobs:
       - working-directory: tools/gallery
         run: |
           npm install --no-audit --no-fund >/dev/null
-          node art.mjs
+          CAND='${{ inputs.cand }}' node art.mjs
       - name: Save
         run: |
           git config user.name "HV Verse"; git config user.email "noreply@thehvverse.com"
