@@ -11,6 +11,8 @@ on:
       b:
         required: false
         default: '0.36'
+      names:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -24,4 +26,4 @@ jobs:
       - working-directory: tools/gallery
         run: |
           npm install --no-audit --no-fund sharp >/dev/null
-          CI_IDX='${{ inputs.ci }}' A='${{ inputs.a }}' B='${{ inputs.b }}' node facecheck.mjs
+          if [ -n '${{ inputs.names }}' ]; then NAMES='${{ inputs.names }}' node zoom.mjs; else CI_IDX='${{ inputs.ci }}' A='${{ inputs.a }}' B='${{ inputs.b }}' node facecheck.mjs; fi
