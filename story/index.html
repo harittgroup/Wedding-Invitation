@@ -92,14 +92,18 @@ a{color:inherit}
   const its = d.items.map((it, i) => ({ ...it, i })), gs = new Set(d.couple?.groom?.items || []), bs = new Set(d.couple?.bride?.items || []);
   const occOf = it => { const p = sort[it.id]; if (p === 'hide' || it.nsfw || /\.png$|screen/i.test(it.n)) return null; if (p) return p; if (!it.t || (G.skip || []).some(([a, b]) => it.t >= a && it.t < b)) return null; return G.occasions.find(o => it.t >= o.from && it.t < o.to)?.id || null; };
   const sc = it => { const g = gs.has(it.i), b = bs.has(it.i), fc = it.fc || 0; return (g ? 4 : 0) + (b ? 4 : 0) + (g && b ? 3 : 0) + (fc >= 3 && fc <= 9 ? 4 : fc === 2 ? 1.5 : 0) + (it.q || 0) * .4 - (fc === 1 ? 3 : 0); };
-  const pick3 = o => { const l = its.filter(it => it.k === 'p' && occOf(it) === o.id && (gs.has(it.i) || bs.has(it.i))).sort((a, b) => sc(b) - sc(a)), out = [];
-    for (const it of l) { if (out.length === 3) break; if (out.some(x => Math.abs(new Date(x.t) - new Date(it.t)) < 4 * 60e3)) continue; out.push(it); }
+  const named = n => its.find(it => it.n === n);
+  const pick3 = o => { const ann = o.id === 'anniversary';
+    // Anniversary is Mom and Dad's day: the hand-picked photos of them lead, then the clearest group photos.
+    const l = ann ? [...(G.art?.occ?.anniversary || []).map(named).filter(Boolean), ...its.filter(it => it.k === 'p' && occOf(it) === o.id && (it.fc || 0) >= 2).sort((a, b) => (b.q || 0) + Math.min(b.fc, 5) * .5 - (a.q || 0) - Math.min(a.fc, 5) * .5)]
+      : its.filter(it => it.k === 'p' && occOf(it) === o.id && (gs.has(it.i) || bs.has(it.i))).sort((a, b) => sc(b) - sc(a)), out = [];
+    for (const it of l) { if (out.length === 3) break; if (out.some(x => x.id === it.id || Math.abs(new Date(x.t) - new Date(it.t)) < 4 * 60e3)) continue; out.push(it); }
     return out.map(x => x.id); };
   const pic = id => `background-image:url(${EDGE}/img/${id}/w800)`;
   const fmt = d => new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   const steps = [
     { when: 'November 2026', name: 'The cards were made', line: 'One card, designed by hand for the family.', imgs: ['../first-page.png'], card: true },
-    { when: 'Late November', name: 'A card for every guest', line: 'Each name written in, and delivered to every home.', imgs: ['card-named.jpg'], card: true },
+    { when: 'Late November', name: 'A card for every guest', line: 'Each name written in, and delivered to every home.', imgs: ['./card-named.jpg'], card: true },
     ...[...G.occasions].filter(o => o.id !== 'more').sort((a, b) => a.from.localeCompare(b.from)).map(o => ({ when: fmt(o.from), name: o.name, line: o.line, acc: o.theme?.acc, imgs: pick3(o) }))
   ];
   document.getElementById('story').innerHTML = steps.map(s => `<article class="step"${s.acc ? ` style="--acc:${s.acc}"` : ''}>
