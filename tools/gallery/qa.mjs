@@ -9,6 +9,13 @@ const ID = process.env.URL || 'haldi';
 for (const [name, opts] of [['d', { viewport: { width: 1440, height: 1500 } }], ['m', { ...devices['iPhone 13'], viewport: { width: 390, height: 1700 } }]]) {
   const ctx = await b.newContext(opts), p = await ctx.newPage(); const bad = {}; p.on('requestfailed', r => { const h = new URL(r.url()).host; bad[h] = (bad[h] || 0) + 1; }); p.on('response', r => { if (r.status() >= 400) { const h = new URL(r.url()).host + ':' + r.status(); bad[h] = (bad[h] || 0) + 1; } }); p.on('pageerror', e => console.log('PAGEERR ' + e.message));
   await p.goto('http://localhost:8765/photos/preview.html', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000);
+  if (ID.startsWith('/')) {
+    await p.setViewportSize(name === 'd' ? { width: 1440, height: 900 } : { width: 390, height: 844 });
+    await p.goto('http://localhost:8765' + ID, { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(4000);
+    const H = await p.evaluate(() => document.body.scrollHeight), vh = name === 'd' ? 900 : 844;
+    for (let y = 0; y < H && out.length < 40; y += vh * .9) { await p.evaluate(y => scrollTo(0, y), y); await p.waitForTimeout(2600); out.push(await p.screenshot({ type: 'jpeg', quality: 80 })); }
+    console.log('BAD ' + name + ' ' + JSON.stringify(bad)); await ctx.close(); continue;
+  }
   for (const tab of ['photos', 'videos']) {
     await p.evaluate(([i, t]) => { const s = document.getElementById(i); s.querySelector(`.seg [data-tab="${t}"]`)?.click(); s.scrollIntoView(); }, [ID, tab]);
     await p.waitForTimeout(9000); await p.evaluate(i => document.getElementById(i).scrollIntoView(), ID); await p.waitForTimeout(6000);
@@ -18,7 +25,7 @@ for (const [name, opts] of [['d', { viewport: { width: 1440, height: 1500 } }], 
   console.log('BAD ' + name + ' ' + JSON.stringify(bad)); await ctx.close();
 }
 await b.close(); srv.close();
-const rs = await Promise.all(out.map(x => sharp(x).resize({ height: 1200 }).toBuffer({ resolveWithObject: true })));
+const rs = await Promise.all(out.map(x => sharp(x).resize({ height: 800 }).toBuffer({ resolveWithObject: true })));
 let x = 0; const comp = rs.map(r => { const c = { input: r.data, left: x, top: 0 }; x += r.info.width + 16; return c; });
-const sheet = await sharp({ create: { width: x, height: 1200, channels: 3, background: '#fff' } }).composite(comp).jpeg({ quality: 80 }).toBuffer();
+const sheet = await sharp({ create: { width: x, height: 800, channels: 3, background: '#fff' } }).composite(comp).jpeg({ quality: 80 }).toBuffer();
 console.log('SHEET-BEGIN'); console.log(sheet.toString('base64').match(/.{1,6000}/g).join('\n')); console.log('SHEET-END');
