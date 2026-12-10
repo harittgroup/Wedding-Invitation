@@ -381,7 +381,7 @@
         ${faceHTML}
         <h2>${esc(title)}</h2>
         <p>${plural(n - nv, 'photo')}${nv ? ` and ${plural(nv, 'video')}` : ''} · ${groups.length === 1 ? groups[0][0].name : `${groups.length} celebrations`}</p>
-        ${kind !== 'favs' && nameCtx && !localStorage.getItem('pv-named:' + (nameCtx.key || 'me')) ? `<div class="mine-name" id="mine-name"><button type="button" class="mine-name-open" data-name-open>${nameCtx.other ? 'Know who this is? Add their name' : 'Add your name, so family can find you here'}</button></div>` : ''}
+        ${kind !== 'favs' && nameCtx && !localStorage.getItem('pv-named:' + nmKey(nameCtx)) ? `<div class="mine-name" id="mine-name"><button type="button" class="mine-name-open" data-name-open>${nameCtx.other ? 'Know who this is? Add their name' : 'Add your name, so family can find you here'}</button></div>` : ''}
         <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button><button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button></div>
       </div>
       ${groups.length > 1 ? `<nav class="mine-chips" aria-label="Celebrations">${groups.map(([o, l]) => `<a href="#mine-${o.id}" data-mine-jump="${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}>${esc(o.name)}<small>${l.length}</small></a>`).join('')}</nav>` : ''}
@@ -836,6 +836,8 @@
     const r = el.getBoundingClientRect(), k = 2.5;
     Z.z = k; Z.x = (r.left + r.width / 2 - cx) * (k - 1); Z.y = (r.top + r.height / 2 - cy) * (k - 1); zApply(true);
   }
+  // "Named already" is remembered per face, so naming one person never hides the name box for everyone else.
+  const nmKey = c => c.key || (c.other && c.face ? 'f:' + c.face.slice(0, 2).join(':') : 'me');
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'name-f') return; e.preventDefault();
     const box = $('#mine-name'), name = $('#name-in').value.trim().replace(/\s+/g, ' '), ctx = nameCtx && nameCtx.ids && foundSet ? { ...nameCtx, ids: [...foundSet].slice(0, 800).map(i => items[i].id) } : nameCtx;  // includes the maybe photos they added
@@ -844,8 +846,8 @@
     try {
       const r = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ...ctx }) }).then(r => r.json());
       if (!r.ok) throw new Error(r.error);
-      localStorage.setItem('pv-named:' + (ctx.key || 'me'), '1');
-      box.innerHTML = `<p class="mine-name-done">Thank you. <b>${esc(name)}</b> will show here once the family approves it.</p>`;
+      localStorage.setItem('pv-named:' + nmKey(ctx), '1');
+      box.innerHTML = `<p class="mine-name-done">Thank you. <b>${esc(name)}</b> is saved. They now show in People.</p>`;
     } catch (er) { btn.disabled = false; btn.textContent = 'Save'; box.querySelector('.mine-name-n').textContent = er.message || 'Could not save. Check your internet.'; }
   });
   const picked = new Set();
@@ -895,7 +897,7 @@
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
       const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; nameCtx = pp.key && !pp.name ? { key: pp.key, other: 1 } : null; mbKey = pp.key || 'p:' + (pp.name || p.dataset.person); foundSet = new Set([...pp.items, ...mbYes(mbKey)]); foundFace = p.querySelector('.ring').getAttribute('style'); foundWho = pp.name || 'Family'; showSet(foundSet, 'me', foundFace, foundWho); return showMaybe(pp.maybe || [], pp.name ? `Is this ${pp.name} too?` : ''); }
-      if (e.target.closest('[data-name-open]')) { const box = $('#mine-name'); box.innerHTML = `<form class="mine-name-f" id="name-f"><input id="name-in" maxlength="30" autocomplete="name" placeholder="${nameCtx?.other ? 'Their name' : 'Your name'}" aria-label="Name"><button class="btn small wine" type="submit">Save</button></form><p class="mine-name-n">The family checks names before they show.</p>`; $('#name-in').focus(); return; }
+      if (e.target.closest('[data-name-open]')) { const box = $('#mine-name'); box.innerHTML = `<form class="mine-name-f" id="name-f"><input id="name-in" maxlength="30" autocomplete="name" placeholder="${nameCtx?.other ? 'Their name' : 'Your name'}" aria-label="Name"><button class="btn small wine" type="submit">Save</button></form><p class="mine-name-n">Everyone in the album will see this name.</p>`; $('#name-in').focus(); return; }
       if (e.target.closest('[data-mine-close]')) { clearFound(); return $('#find').scrollIntoView({ behavior: 'smooth' }); }
       if (e.target.closest('[data-mine-dl]')) return $('#found-dl').click();
       if (e.target.closest('[data-mine-play]')) { const ps = filtered.filter(i => i.k === 'p'); if (ps.length) { open(ps[0], ps); play(); } return; }
