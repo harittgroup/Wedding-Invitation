@@ -1,7 +1,7 @@
 // speed: time page load + selfie search on a throttled phone (slow 4G, 4x slower CPU), live vs this branch, cold then warm cache.
 import { chromium, devices } from 'playwright';
 import path from 'node:path';
-const targets = [['new', 'http://localhost:8765/photos/']];
+const targets = (process.env.URL || '').endsWith(':live') ? [['live', 'https://pulkitvarsha.haritt.com/photos/']] : [['new', 'http://localhost:8765/photos/']];
 const b = await chromium.launch();
 for (const [net, kbps, lat] of [['4g', 9000, 60], ['slow4g', 3000, 150]]) for (const [name, url] of targets) {
   const ctx = await b.newContext({ ...devices['iPhone 13'] }), p = await ctx.newPage();
