@@ -473,6 +473,7 @@
       const r = await fetch(EDGE + (key ? '/name/owner' : '/name') + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(key ? { key, add: data } : data) }).then(r => r.json()).catch(() => ({}));
       if (!r.ok && key) { const g = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()); if (!g.ok) throw new Error(g.error); ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`; return; }
       if (!r.ok) throw new Error(r.error);
+      const chip = $('.vf.on'); if (chip) { chip.classList.remove('new', 'on'); chip.dataset.vp = k; chip.querySelector('span').textContent = p.name; }
       if (key) { if (!p.items.includes(it.i)) p.items.push(it.i); ask.innerHTML = `<b>Done. This photo is now in ${esc(p.name)}'s photos.</b>`; return; }
       ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`;
     } catch (er) { ask.innerHTML = `<b>${esc(er.message || 'Could not save. Check your internet.')}</b>`; }
@@ -501,13 +502,14 @@
   });
   // Opened from "Are these you too?": a button to say yes/no for this photo.
   let vPick = false;
-  const syncPick = () => { const b = $('#v-pick'); if (!b) return; b.hidden = !vPick; if (!vPick) return; const m = $(`#maybe-row .mb[data-mb="${list[idx].i}"]`), on = m?.getAttribute('aria-pressed') === 'true'; b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? 'Added' : 'Yes, add it'; };
+  const syncPick = () => { const b = $('#v-pick'); if (!b) return; b.hidden = !vPick; if (!vPick) return; const on = !!foundSet?.has(list[idx].i); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? 'Added ✓' : 'Yes, add it'; };
   function open(it, from) {
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
     vPick = !!(from && from.pick); V.hidden = false; V.classList.remove('ui-on'); if (vPick) V.classList.add('ui-on'); lock(); stage.innerHTML = ''; show(false);
     if (matchMedia('(hover:none)').matches && !localStorage.getItem('pv-tap-tip')) { localStorage.setItem('pv-tap-tip', '1'); setTimeout(() => toast('Tap the photo to see faces and options'), 900); } $('[data-v-close]').focus({ preventScroll: true });
   }
-  function close() { if (V.hidden) return; V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
+  let mbDirty = false;
+  function close() { if (V.hidden) return; if (mbDirty) { mbDirty = false; setTimeout(() => showSet(foundSet, 'me', foundFace, foundWho || undefined), 0); } V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
   function play() {
     // Slideshow shows different moments: photos of the same pose (taken within 20 s, same number of people) count once, the clearest one.
     const distinct = l => { const out = []; let last = null; for (const it of l) { const t = it.t ? Date.parse(it.t) : 0; if (last && t && last.t0 && Math.abs(t - last.t0) < 20000 && Math.abs((it.fc || 0) - (last.it.fc || 0)) <= 1) { if ((it.q || 0) > (last.it.q || 0)) { out[out.length - 1] = it; last.it = it; } continue; } out.push(it); last = { it, t0: t }; } return out; };
@@ -866,7 +868,9 @@
     const fsSync = () => { const on = !!fsEl() || pseudo || (innerHeight >= screen.height - 2 && matchMedia('(hover:hover)').matches); V.classList.toggle('is-full', on); $('#v-full span').textContent = on ? 'Exit full screen' : 'Full screen'; };
     addEventListener('resize', fsSync); document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
     $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
-    $('#v-pick').onclick = () => { const m = $(`#maybe-row .mb[data-mb="${list[idx].i}"]`); if (m) { m.setAttribute('aria-pressed', m.getAttribute('aria-pressed') !== 'true'); syncMaybe(); syncPick(); } };
+    $('#v-pick').onclick = () => { const i = list[idx].i; if (!foundSet || foundSet.has(i)) return; foundSet.add(i); mbSave([i], [i]); mbDirty = true;
+      $(`#maybe-row .mb[data-mb="${i}"]`)?.remove(); mbAll = mbAll.filter(x => x !== i); maybeSet = maybeSet.filter(x => x !== i);
+      $('#maybe-n').textContent = mbAll.length > MB_PAGE ? `${maybeSet.length} of ${mbAll.length}` : String(mbAll.length); if (!mbAll.length) $('#maybe').hidden = true; syncMaybe(); syncPick(); };
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
     // 1-3 photos: save them as photos (share sheet on phones, plain files on computers), no zip.
