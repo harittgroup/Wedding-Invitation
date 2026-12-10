@@ -30,7 +30,7 @@ for key, (name, seeds) in SEEDS.items():
         if v[j] > best.get(i, (-1,))[0]: best[i] = (float(v[j]), j, bool(ok[j]))
     rows = []
     for i, (val, j, o) in best.items():
-        if o or val >= .38:
+        if o or val >= .30:
             f = F[j]; rows.append([ids[i], round(val, 3), 1 if o else 0, round(f[1], 4), round(f[2], 4), round(f[3], 4), round(f[4], 4), int(G[j])])
     rows.sort(key=lambda r: (-r[2], r[1]))  # AI picks first (least sure first), then maybe
     e = {'key': key, 'name': name, 'rows': rows}
