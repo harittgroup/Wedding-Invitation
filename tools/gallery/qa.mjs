@@ -99,7 +99,7 @@ if ((process.env.URL || '').startsWith('again:')) {
     const p = await (await b.newContext(o)).newPage(); p.on('pageerror', e => console.log('PAGEERR ' + e.message));
     await p.goto('https://pulkitvarsha.haritt.com/photos/', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(5000);
     await p.evaluate(n => [...document.querySelectorAll('[data-person]')].find(b => (b.getAttribute('aria-label') || '').startsWith(n))?.click(), process.env.URL.slice(6)); await p.waitForTimeout(3000);
-    await p.click('[data-mine-again]').catch(e => console.log('NOBTN ' + e.message)); await p.waitForFunction(() => !document.querySelector('#mine-again-n')?.hidden, null, { timeout: 90000 }).catch(() => {});
+    await p.click('[data-mine-again]').catch(e => console.log('NOBTN ' + e.message)); await p.waitForTimeout(700); console.log('MID ' + await p.evaluate(() => document.querySelector('#mine-again-n')?.innerText)); await p.waitForFunction(() => /^Checked|Could/.test(document.querySelector('#mine-again-n')?.innerText || ''), null, { timeout: 90000 }).catch(() => {});
     console.log('AGAIN ' + name + ' ' + await p.evaluate(() => document.querySelector('#mine-again-n')?.innerText + ' | maybe ' + document.querySelectorAll('#maybe-row .mb').length));
     await p.evaluate(() => document.querySelector('.mine-btns')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(1500);
     console.log('SHEET-BEGIN'); console.log((await p.screenshot({ type: 'jpeg', quality: 70 })).toString('base64')); console.log('SHEET-END');
