@@ -63,8 +63,8 @@ if ((process.env.URL || '').startsWith('crops:')) {
     } catch (e) { console.log('ERR ' + k + ' ' + e.message); }
   }));
   const out = await sharp({ create: { width: cols * S, height: rows * (S + 18), channels: 3, background: '#fff' } }).composite(comp).jpeg({ quality: 70 }).toBuffer();
-  const b = out.toString('base64'); console.log('PIC-BEGIN crops'); for (let i = 0; i < b.length; i += 8000) console.log(b.slice(i, i + 8000)); console.log('PIC-END');
-  process.exit(0);
+  const b = out.toString('base64'); let t = 'PIC-BEGIN crops\n'; for (let i = 0; i < b.length; i += 8000) t += b.slice(i, i + 8000) + '\n'; t += 'PIC-END\n';
+  await new Promise(ok => process.stdout.write(t, ok)); process.exit(0);
 }
 // fetch:<id>,<id>  → print each photo (w1400 from the edge) as base64 between PIC-BEGIN <id> / PIC-END
 if ((process.env.URL || '').startsWith('fetch:')) {
