@@ -15,13 +15,24 @@
     const buf = new Uint8Array(n); let at = 0; for (const p of parts) { buf.set(p, at); at += p.length; }
     return buf;
   }
+  // The engine is stored gzipped (3 MB instead of 11 MB) and unpacked on the phone; old browsers get the plain file.
+  async function fetchGz(url, onBytes) {
+    if (self.DecompressionStream) try {
+      const r = await fetch(url + '.gz'); if (!r.ok || !r.body) throw 0;
+      const parts = [], rd = r.body.pipeThrough(new DecompressionStream('gzip')).getReader(); let n = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes?.(value.length); }
+      const buf = new Uint8Array(n); let at = 0; for (const p of parts) { buf.set(p, at); at += p.length; }
+      if (n > 1e6) return buf;
+    } catch {}
+    return fetchModel(url, onBytes);
+  }
   function load(onProgress) {
     return ready ||= (async () => {
       // int8-stored weights (4 MB instead of 16 MB, same prints: cosine 0.999 vs the full models); the wasm engine is fetched
       // with the models so the progress bar moves for every byte, and everything is cached by the browser after the first time.
       const WASM = 'ort-wasm-simd-threaded.wasm', total = 11246032 + 740347 + 3543537; let got = 0; const tick = n => { got += n; onProgress?.(Math.min(1, got / total)); };
       const get = (url, n) => fetchModel(url, tick, n);
-      const [, wb, d, r] = await Promise.all([window.ort ? 0 : script(ORT + 'ort.wasm.min.js'), get(ORT + WASM), get(MODELS + 'det_500m.q8.onnx'), get(MODELS + 'w600k_mbf.q8.onnx')]);
+      const [, wb, d, r] = await Promise.all([window.ort ? 0 : script(ORT + 'ort.wasm.min.js'), fetchGz(ORT + WASM, tick), get(MODELS + 'det_500m.q8.onnx'), get(MODELS + 'w600k_mbf.q8.onnx')]);
       ort.env.wasm.wasmPaths = ORT; ort.env.wasm.wasmBinary = wb; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
       const opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
       [det, rec] = await Promise.all([ort.InferenceSession.create(d, opt), ort.InferenceSession.create(r, opt)]);
