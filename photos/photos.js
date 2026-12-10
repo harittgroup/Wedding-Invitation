@@ -90,8 +90,8 @@
       if (tg && people[0] && people[1]) { const s2 = new Set(people[1].items); tg.items = people[0].items.filter(i => s2.has(i)); }
     }
     // Faces guests named themselves (approved by the owner).
-    if (!mock) { const named = await fetch(EDGE + '/people' + Q, { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []); const pos = new Map(items.map(it => [it.id, it.i]));
-      for (const v of named) { const L = v.ids.map(id => pos.get(id)).filter(i => i != null), fi = pos.get(v.face?.[0]); if (!L.length || fi == null) continue; const same = people.find(p => p.name && p.name.toLowerCase() === String(v.name).toLowerCase()); if (same) { const S = new Set(same.items); L.forEach(i => S.has(i) || same.items.push(i)); continue; } people.push({ items: L, name: v.name, key: v.v, fam: true, guestNamed: 1, rep: [fi, ...v.face.slice(1)] }); } }
+    if (!mock) { const named = await fetch(EDGE + '/people' + Q, { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []); const NX = G.slug ? {} : await fetch('named.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})); const pos = new Map(items.map(it => [it.id, it.i]));
+      for (const v of named) { const L = [...new Set([...v.ids, ...(NX[v.name] || [])])].map(id => pos.get(id)).filter(i => i != null), fi = pos.get(v.face?.[0]); if (!L.length || fi == null) continue; const same = people.find(p => p.name && p.name.toLowerCase() === String(v.name).toLowerCase()); if (same) { const S = new Set(same.items); L.forEach(i => S.has(i) || same.items.push(i)); continue; } people.push({ items: L, name: v.name, key: v.v, fam: true, guestNamed: 1, rep: [fi, ...v.face.slice(1)] }); } }
     people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
     occs.forEach(o => o.best = pickBest(o));
   }

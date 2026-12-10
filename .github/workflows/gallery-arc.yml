@@ -30,10 +30,13 @@ jobs:
       - name: Face prints
         working-directory: tools/gallery
         run: MODELS=/tmp/buffalo_l BIG=${{ inputs.big }} python arc.py ../../photos
+      - name: Named people (every photo of a named face)
+        working-directory: tools/gallery
+        run: python named.py ../../photos || true
       - name: Save
         run: |
           git config user.name "HV Verse"; git config user.email "noreply@thehvverse.com"
-          git add photos/arc.json photos/arc.bin photos/index.json
+          git add photos/arc.json photos/arc.bin photos/index.json photos/named.json
           git diff --cached --quiet && exit 0
           git commit -m "gallery: face prints"
           for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 5; done
