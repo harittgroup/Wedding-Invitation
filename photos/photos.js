@@ -803,7 +803,8 @@
       let gs = 0, gn = 0; if (q) for (let j = 0; j < D.n; j++) { const v = cosJ(D, j, q); if (v >= .6) { gs += D.meta.faces[j][6] ?? 0; gn++; } }
       const gen = gn >= 3 ? (gs / gn >= .5 ? 1 : 0) : -1;
       // Goes through the photos in steps with a live count, so it's clear every photo is really being checked.
-      const total = items.filter(it => it.k === 'p' && !it.hide).length, step = Math.ceil(D.n / 60);
+      const pend = $('#maybe') && !$('#maybe').hidden ? mbAll.slice() : [];  // suggestions already waiting below count too
+      const total = items.filter(it => !it.hide).length, step = Math.ceil(D.n / 60);
       n.innerHTML = `<span class="ag-t"></span><i class="ag-bar"><b></b></i>`; n.hidden = false; const t = n.querySelector('.ag-t'), bar = n.querySelector('b');
       for (let j0 = 0; j0 < D.n; j0 += step) {
         if (q) for (let j = j0; j < Math.min(D.n, j0 + step); j++) { const i = D.item[j], f = D.meta.faces[j]; if (i < 0 || f[3] < .02 || f[5] < .5 || (gen >= 0 && f[6] != null && f[6] !== gen)) continue; const v = cosJ(D, j, q); if (v >= .5 && v > (best.get(i) ?? 0)) { best.set(i, v); mbW.set(`me:${items[i].id}`, f[3]); } }
@@ -811,9 +812,9 @@
         t.textContent = `Checking ${done.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} photos…`; bar.style.width = (done / total * 100).toFixed(1) + '%';
         await new Promise(r => setTimeout(r, 25));
       }
-      const cand = q ? [...best].sort((a, b) => b[1] - a[1]).map(x => x[0]) : [...arcMatch(D, prints).hit];
+      const cand = [...new Set([...(q ? [...best].sort((a, b) => b[1] - a[1]).map(x => x[0]) : [...arcMatch(D, prints).hit]), ...pend])];
       await showMaybe(cand, curP && curP.name ? `Is this ${curP.name} too?` : 'Are these you too?');
-      const all = items.filter(it => it.k === 'p' && !it.hide).length.toLocaleString('en-IN');
+      const all = items.filter(it => !it.hide).length.toLocaleString('en-IN');
       if (mbAll.length) { $('#maybe').classList.remove('mini'); n.textContent = `Checked all ${all} photos. Found ${plural(mbAll.length, 'more photo')} to check.`; }
       else n.textContent = `Checked all ${all} photos. No new photos, everything is already here.`;
       n.hidden = false;
