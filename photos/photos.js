@@ -24,7 +24,8 @@
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
 
   // ---------- Data ----------
-  let guests = [], guestKeys = [], nameCtx = null;
+  let guests = [], guestKeys = [], nameCtx = null, rvData = null, arcMetaP = null;
+  const arcMeta = () => arcMetaP || (arcMetaP = fetch('arc.json', { cache: 'no-cache' }).then(r => r.json()).then(m => { m.byImg = new Map(); m.faces.forEach((f, j) => { const id = m.ids[f[0]]; if (!m.byImg.has(id)) m.byImg.set(id, []); m.byImg.get(id).push(j); }); return m; }));
   async function load() {
     try {
       const r = await fetch('index.json', { cache: 'no-cache' });
@@ -56,7 +57,7 @@
       art.faces.filter(f => !keys.includes(f.key)).forEach(f => people.push({ items: f.items, art: f.img, name: sort[`pn:a${f.key}`] || f.name || '', fam: !!f.fam || !f.name, key: `a${f.key}` }));
     }
     // Family faces checked by the owner (photos/review/): AI list, minus faces he removed, plus faces he added.
-    const rv = mock ? null : await fetch('review.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const rv = rvData = mock ? null : await fetch('review.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
     if (rv?.people) {
       const pos = new Map(items.map(it => [it.id, it.i]));
       const pick = p => { const have = new Set(p.rows.map(r => r[0])), add = Object.keys(sort).filter(k => k.startsWith(`pp:${p.key}:`) && sort[k] === 'yes').map(k => k.slice(p.key.length + 4)).filter(id => !have.has(id));
@@ -415,11 +416,58 @@
     $('#v-dl').href = it.ph ? '#' : dlUrl(it);
     $('#v-dl span').textContent = it.k === 'v' ? 'Download video' : 'Download';
     $('#v-prev').disabled = idx === 0; $('#v-next').disabled = idx === list.length - 1;
-    syncFavBtn();
+    syncFavBtn(); renderFaces(it);
     const nx = list[idx + 1]; if (nx && !nx.ph && nx.k === 'p') new Image().src = big(nx.id);
     if (!mock) history.replaceState(null, '', `#p=${it.id}`);
   }
   const go = (d, fade) => { const n = idx + d; if (n < 0 || n >= list.length) { if (playing) stop(); return false; } idx = n; show(fade, fade ? 0 : d); return true; };
+  // Faces in this photo: named ones open that person's photos; any other face can be "me" or "someone I know".
+  const iou = (a, b) => { const x = Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])), y = Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); return x * y / (a[2] * a[3] + b[2] * b[3] - x * y || 1); };
+  function faceOwner(it, box) {
+    let best = -1, bo = .3;
+    people.forEach((p, k) => {
+      if (!p.name || p.name === 'Together' || !p.items.includes(it.i)) return;
+      let b = null;
+      if (k < 2 || p.key) { const key = k === 0 ? 'pulkit' : k === 1 ? 'varsha' : p.key, rp = rvData?.people?.find(x => x.key === key); const r = rp?.rows.find(r => r[0] === it.id && r[5] < 1); if (r) b = r.slice(3, 7); }
+      if (p.rep && items[p.rep[0]] === it) b = p.rep.slice(1, 5);
+      if (b) { const o = iou(b, box); if (o > bo) { bo = o; best = k; } }
+    });
+    return best;
+  }
+  const faceStyle = (it, f) => { const W = it.w || 4, H = it.h || 3, side = Math.min(Math.max(f[3] * W, f[4] * H) * 1.8, W, H), cx = (f[1] + f[3] / 2) * W, cy = (f[2] + f[4] / 2) * H, l = Math.max(0, Math.min(W - side, cx - side / 2)), t = Math.max(0, Math.min(H - side, cy - side / 2));
+    return `background-image:url('${img(it.id, 640)}');background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : l / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : t / (H - side) * 100).toFixed(1)}%`; };
+  async function renderFaces(it) {
+    const box = $('#v-faces'); if (!box) return; box.hidden = true; box.innerHTML = '';
+    if (!arcOn || mock || it.k !== 'p' || it.ph) return;
+    const m = await arcMeta().catch(() => null); if (!m || list[idx] !== it) return;
+    const js = (m.byImg.get(it.id) || []).filter(j => m.faces[j][3] >= .035 && m.faces[j][5] >= .6).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
+    if (!js.length) return;
+    box.innerHTML = js.map(j => { const f = m.faces[j], k = faceOwner(it, f.slice(1, 5)), p = people[k];
+      return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden><b>Who is this?</b><button type="button" data-vf-me>It's me</button><button type="button" data-vf-other>Someone I know</button></div>`;
+    box.hidden = false;
+  }
+  let vfJ = null;
+  async function faceFind(other) {
+    const it = list[idx], j = vfJ, ask = $('#vf-ask'); if (j == null) return;
+    ask.innerHTML = '<b>Finding photos…</b>';
+    try {
+      const [m, D] = await Promise.all([arcMeta(), arcPrints()]);
+      const q = new Float32Array(512); for (let k = 0; k < 512; k++) q[k] = D.P[j * 512 + k] / D.norm[j];
+      const { hit, maybe } = arcMatch(D, [q]); hit.add(it.i);
+      const f = m.faces[j], st = faceStyle(it, f);
+      close();
+      nameCtx = { ids: [...hit].slice(0, 800).map(i => items[i].id), face: [it.id, f[1], f[2], f[3], f[4]], ...(other ? { other: 1 } : {}) };
+      foundSet = hit; foundFace = st; $$('.person').forEach(x => x.classList.remove('on'));
+      showSet(hit, 'me', st, other ? 'Family' : 'You');
+      showMaybe(maybe.slice(0, 120).map(x => x[1]), other ? 'Are these them too?' : '');
+    } catch (e) { console.error(e); ask.innerHTML = '<b>Could not load. Check your internet.</b>'; }
+  }
+  $('#v-faces')?.addEventListener('click', e => {
+    const c = e.target.closest('[data-vf]');
+    if (c) { if (c.dataset.vp) { const k = c.dataset.vp; close(); return $(`[data-person="${k}"]`)?.click(); } vfJ = +c.dataset.vf; $$('.vf').forEach(x => x.classList.toggle('on', x === c)); $('#vf-ask').hidden = false; return; }
+    if (e.target.closest('[data-vf-me]')) return faceFind(false);
+    if (e.target.closest('[data-vf-other]')) return faceFind(true);
+  });
   function open(it, from) {
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
     V.hidden = false; lock(); stage.innerHTML = ''; show(false); $('[data-v-close]').focus({ preventScroll: true });
@@ -577,10 +625,43 @@
   const SURE = .42, MAYBE = .30;
   async function arcPrints() {
     if (arcData) return arcData;
-    const [meta, bin] = await Promise.all([fetch('arc.json', { cache: 'no-cache' }).then(r => r.json()), fetch('arc.bin', { cache: 'no-cache' }).then(r => r.arrayBuffer())]);
+    const [meta, bin] = await Promise.all([arcMeta(), fetch('arc.bin', { cache: 'no-cache' }).then(r => r.arrayBuffer())]);
     const P = new Int8Array(bin), n = meta.faces.length, norm = new Float32Array(n), pos = new Map(items.map(it => [it.id, it.i]));
     for (let j = 0; j < n; j++) { let m = 0; for (let k = 0; k < 512; k++) { const v = P[j * 512 + k]; m += v * v; } norm[j] = Math.sqrt(m) || 1; }
     return arcData = { meta, P, norm, n, item: Int32Array.from(meta.faces, f => pos.get(meta.ids[f[0]]) ?? -1) };
+  }
+  // Score every face against one person's prints (selfie, or a face in a photo): sure photos + maybe photos.
+  function arcMatch(D, prints) {
+    // 1) score every face against the selfie
+    const sc = new Float32Array(D.n);
+    for (let j = 0; j < D.n; j++) {
+      let s = -1; for (const q of prints) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * q[k]; s = Math.max(s, d / D.norm[j]); }
+      sc[j] = s;
+    }
+    // 2) the surest matches form this person's average face; scoring against it finds the photos one selfie misses
+    //    (side angles, other light) and drops look-alikes. Offline check: clear gap between ~0.45 and ~0.55 for both Pulkit and Varsha.
+    let seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= .5) seeds.push(j);
+    if (seeds.length < 3) { seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= SURE) seeds.push(j); }
+    let cs = null;
+    if (seeds.length >= 3) {
+      const c = new Float32Array(512); for (const j of seeds) for (let k = 0, o = j * 512; k < 512; k++) c[k] += D.P[o + k] / D.norm[j];
+      let m = 0; for (let k = 0; k < 512; k++) m += c[k] * c[k]; m = Math.sqrt(m) || 1;
+      cs = new Float32Array(D.n); for (let j = 0; j < D.n; j++) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * c[k]; cs[j] = d / m / D.norm[j]; }
+    }
+    const best = new Map(), sure = new Set();
+    for (let j = 0; j < D.n; j++) {
+      const i = D.item[j]; if (i < 0 || items[i].hide) continue;
+      const ok = cs ? (cs[j] >= .55 || (sc[j] >= SURE && cs[j] >= .45)) : sc[j] >= SURE;
+      const v = cs ? Math.max(cs[j], sc[j]) : sc[j];
+      if (ok) sure.add(i);
+      if (v > (best.get(i) ?? -1)) best.set(i, v);
+    }
+    const hit = new Set(sure), maybe = [];
+    // A guest checked by the owner (photos/review/): if the selfie is that guest, use the checked list.
+    for (const g of guests) if (g.seeds.filter(j => sc[j] >= .5).length >= 2) { g.no.forEach(i => { hit.delete(i); best.delete(i); }); g.yes.forEach(i => { if (!items[i].hide) hit.add(i); }); }
+    best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .38 : MAYBE)) maybe.push([v, i]); });
+          maybe.sort((a, b) => b[0] - a[0]);
+    return { sc, hit, maybe, cs };
   }
   async function arcSearch(faceStyle) {
     try {
@@ -592,36 +673,8 @@
       const me = await Arc.selfie(im);
       if (!me) return none("We couldn't see a face", 'Try again in good light, looking straight at the camera.');
       note(`Checking ${items.length} photos…`, 82);
-      // 1) score every face against the selfie
-      const sc = new Float32Array(D.n);
-      for (let j = 0; j < D.n; j++) {
-        let s = -1; for (const q of me.prints) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * q[k]; s = Math.max(s, d / D.norm[j]); }
-        sc[j] = s;
-      }
-      // 2) the surest matches form this person's average face; scoring against it finds the photos one selfie misses
-      //    (side angles, other light) and drops look-alikes. Offline check: clear gap between ~0.45 and ~0.55 for both Pulkit and Varsha.
-      let seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= .5) seeds.push(j);
-      if (seeds.length < 3) { seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= SURE) seeds.push(j); }
-      let cs = null;
-      if (seeds.length >= 3) {
-        const c = new Float32Array(512); for (const j of seeds) for (let k = 0, o = j * 512; k < 512; k++) c[k] += D.P[o + k] / D.norm[j];
-        let m = 0; for (let k = 0; k < 512; k++) m += c[k] * c[k]; m = Math.sqrt(m) || 1;
-        cs = new Float32Array(D.n); for (let j = 0; j < D.n; j++) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * c[k]; cs[j] = d / m / D.norm[j]; }
-      }
-      const best = new Map(), sure = new Set();
-      for (let j = 0; j < D.n; j++) {
-        const i = D.item[j]; if (i < 0 || items[i].hide) continue;
-        const ok = cs ? (cs[j] >= .55 || (sc[j] >= SURE && cs[j] >= .45)) : sc[j] >= SURE;
-        const v = cs ? Math.max(cs[j], sc[j]) : sc[j];
-        if (ok) sure.add(i);
-        if (v > (best.get(i) ?? -1)) best.set(i, v);
-      }
-      const hit = new Set(sure), maybe = [];
-      // A guest checked by the owner (photos/review/): if the selfie is that guest, use the checked list.
-      for (const g of guests) if (g.seeds.filter(j => sc[j] >= .5).length >= 2) { g.no.forEach(i => { hit.delete(i); best.delete(i); }); g.yes.forEach(i => { if (!items[i].hide) hit.add(i); }); }
-      best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .38 : MAYBE)) maybe.push([v, i]); });
+      const { sc, hit, maybe, cs } = arcMatch(D, me.prints);
       note('Done', 100);
-      maybe.sort((a, b) => b[0] - a[0]);
       if (!hit.size && !maybe.length) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
       closeSheet(); foundSet = hit; foundFace = faceStyle;
       // For "Add your name": the matched guest face if there is one, else this selfie's photos and best face.
