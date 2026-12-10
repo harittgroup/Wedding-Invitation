@@ -726,3 +726,13 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 .ty-by span{font-size:12.5px;line-height:1.4;color:#6b6257}.ty-by b{display:block;font-size:13.5px;color:#1a1a1a}
 .ty-by em{margin-left:auto;font-style:normal;font-weight:600;font-size:12.5px;color:#a3322a;white-space:nowrap}
 .ty-x{margin-top:14px;width:100%;height:48px;border:0;border-radius:999px;background:var(--wine,#7a1a2c);color:#fff;font:600 15px var(--sans,inherit);cursor:pointer}
+
+/* Add your name (results header) */
+.mine-name{margin:-8px 0 20px}
+.mine-name-open{border:0;background:none;padding:4px 2px;font:600 13px/1.4 var(--sans);color:var(--wine);text-decoration:underline;text-decoration-color:#b98f3e88;text-underline-offset:5px;cursor:pointer}
+.mine-name-open:hover{text-decoration-color:var(--wine)}
+.mine-name-f{display:inline-flex;gap:8px;align-items:center;max-width:100%}
+.mine-name-f input{width:min(240px,58vw);padding:10px 14px;border:1px solid #d8c39a;border-radius:999px;background:#fffdf8;font:500 15px var(--sans);color:var(--ink)}
+.mine-name-f input:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px #e2c47c44}
+.mine-name-n,.mine-name-done{margin:8px 0 0!important;font:500 12.5px/1.4 var(--sans)!important;color:var(--muted)}
+.mine-name-done b{color:var(--wine)}

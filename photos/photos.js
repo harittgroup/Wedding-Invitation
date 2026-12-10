@@ -24,7 +24,7 @@
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
 
   // ---------- Data ----------
-  let guests = [];
+  let guests = [], guestKeys = [], nameCtx = null;
   async function load() {
     try {
       const r = await fetch('index.json', { cache: 'no-cache' });
@@ -53,7 +53,7 @@
     if (art?.faces?.length) {
       const by = Object.fromEntries(art.faces.map(f => [f.key, f])), keys = ['groom', 'bride', 'both'];
       people.forEach((p, k) => { const f = by[keys[k]]; if (f) p.art = f.img; });
-      art.faces.filter(f => !keys.includes(f.key)).forEach(f => people.push({ items: f.items, art: f.img, name: f.name || '', fam: !!f.fam || !f.name }));
+      art.faces.filter(f => !keys.includes(f.key)).forEach(f => people.push({ items: f.items, art: f.img, name: sort[`pn:a${f.key}`] || f.name || '', fam: !!f.fam || !f.name, key: `a${f.key}` }));
     }
     // Family faces checked by the owner (photos/review/): AI list, minus faces he removed, plus faces he added.
     const rv = mock ? null : await fetch('review.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -65,19 +65,22 @@
       for (const p of rv.people) {
         if (sort[`pn:${p.key}`]) p.name = sort[`pn:${p.key}`];
         const L = pick(p);
-        if (p.guest) { const no = new Set(p.rows.filter(r => sort[`pp:${p.key}:${r[0]}`] === 'no').map(r => pos.get(r[0]))); if (p.rows.some(r => sort[`pp:${p.key}:${r[0]}`])) guests.push({ seeds: p.seeds, yes: L, no }); }
+        if (p.guest) { guestKeys.push({ seeds: p.seeds, key: p.key }); const no = new Set(p.rows.filter(r => sort[`pp:${p.key}:${r[0]}`] === 'no').map(r => pos.get(r[0]))); if (p.rows.some(r => sort[`pp:${p.key}:${r[0]}`])) guests.push({ seeds: p.seeds, yes: L, no, key: p.key }); }
         // Same person as an older unnamed "Family" face? One face only: the checked list wins.
         const S = new Set(L); let m = -1, mo = .75;
         people.forEach((x, k) => { if (!x.art || !x.fam || x.checked || !L.length) return; const o = x.items.filter(i => S.has(i)).length / Math.min(x.items.length, L.length); if (o >= mo) { mo = o; m = k; } });
-        if (p.guest) { if (m >= 0) Object.assign(people[m], { items: L, maybe: unsure(p), checked: 1 }, sort[`pn:${p.key}`] ? { name: p.name } : {}); continue; }
+        if (p.guest) { if (m >= 0) Object.assign(people[m], { items: L, maybe: unsure(p), checked: 1, key: p.key }, sort[`pn:${p.key}`] ? { name: p.name } : {}); continue; }
         if (m >= 0 && !people[m].name && p.key !== 'pulkit' && p.key !== 'varsha') people.splice(m, 1);
         if (p.key === 'pulkit' && people[0]) { people[0].items = L; people[0].maybe = unsure(p); }
         else if (p.key === 'varsha' && people[1]) { people[1].items = L; people[1].maybe = unsure(p); }
-        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
       }
       const tg = people.find(p => p.name === 'Together');
       if (tg && people[0] && people[1]) { const s2 = new Set(people[1].items); tg.items = people[0].items.filter(i => s2.has(i)); }
     }
+    // Faces guests named themselves (approved by the owner).
+    if (!mock) { const named = await fetch(EDGE + '/people', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []); const pos = new Map(items.map(it => [it.id, it.i]));
+      for (const v of named) { const L = v.ids.map(id => pos.get(id)).filter(i => i != null), fi = pos.get(v.face?.[0]); if (L.length && fi != null) people.push({ items: L, name: v.name, key: v.v, fam: true, guestNamed: 1, rep: [fi, ...v.face.slice(1)] }); } }
     people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
     occs.forEach(o => o.best = pickBest(o));
   }
@@ -348,13 +351,14 @@
     const groups = occs.filter(o => o.items.length && o.id !== 'more').sort((x, y) => (x.from || 'z').localeCompare(y.from || 'z')).map(o => [o, o.items.filter(i => set.has(i.i))]).filter(g => g[1].length);
     const more = occs.find(o => o.id === 'more'); if (more) { const m = more.items.filter(i => set.has(i.i)); if (m.length) groups.push([more, m]); }
     const n = groups.reduce((a, g) => a + g[1].length, 0), nv = groups.reduce((a, g) => a + g[1].filter(i => i.k === 'v').length, 0);
-    const title = kind === 'favs' ? 'Your favourites' : who === 'You' ? 'Your photos' : who === 'Together' ? 'Pulkit & Varsha' : who ? `${who}'s photos` : 'Your photos';
+    const title = kind === 'favs' ? 'Your favourites' : who === 'You' ? 'Your photos' : who === 'Together' ? 'Pulkit & Varsha' : who === 'Family' ? 'Their photos' : who ? `${who}'s photos` : 'Your photos';
     const faceHTML = kind === 'favs' ? '<span class="mine-face heart"><svg><use href="#i-heart"/></svg></span>' : `<span class="mine-face${(face || '').includes('--h') ? ' ph' : ''}" style="${face || ''}"></span>`;
     box.innerHTML = `<div class="mine-head">
         <button class="mine-back" type="button" data-mine-close><svg><use href="#i-l"/></svg>Back to album</button>
         ${faceHTML}
         <h2>${esc(title)}</h2>
         <p>${plural(n - nv, 'photo')}${nv ? ` and ${plural(nv, 'video')}` : ''} · ${groups.length === 1 ? groups[0][0].name : `${groups.length} celebrations`}</p>
+        ${kind !== 'favs' && nameCtx && !localStorage.getItem('pv-named:' + (nameCtx.key || 'me')) ? `<div class="mine-name" id="mine-name"><button type="button" class="mine-name-open" data-name-open>${nameCtx.other ? 'Know who this is? Add their name' : 'Add your name, so family can find you here'}</button></div>` : ''}
         <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button><button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button></div>
       </div>
       ${groups.length > 1 ? `<nav class="mine-chips" aria-label="Celebrations">${groups.map(([o, l]) => `<a href="#mine-${o.id}" data-mine-jump="${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}>${esc(o.name)}<small>${l.length}</small></a>`).join('')}</nav>` : ''}
@@ -571,7 +575,7 @@
     const [meta, bin] = await Promise.all([fetch('arc.json', { cache: 'no-cache' }).then(r => r.json()), fetch('arc.bin', { cache: 'no-cache' }).then(r => r.arrayBuffer())]);
     const P = new Int8Array(bin), n = meta.faces.length, norm = new Float32Array(n), pos = new Map(items.map(it => [it.id, it.i]));
     for (let j = 0; j < n; j++) { let m = 0; for (let k = 0; k < 512; k++) { const v = P[j * 512 + k]; m += v * v; } norm[j] = Math.sqrt(m) || 1; }
-    return arcData = { P, norm, n, item: Int32Array.from(meta.faces, f => pos.get(meta.ids[f[0]]) ?? -1) };
+    return arcData = { meta, P, norm, n, item: Int32Array.from(meta.faces, f => pos.get(meta.ids[f[0]]) ?? -1) };
   }
   async function arcSearch(faceStyle) {
     try {
@@ -615,6 +619,9 @@
       maybe.sort((a, b) => b[0] - a[0]);
       if (!hit.size && !maybe.length) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
       closeSheet(); foundSet = hit; foundFace = faceStyle;
+      // For "Add your name": the matched guest face if there is one, else this selfie's photos and best face.
+      { const g = guestKeys.find(g => g.seeds.filter(j => sc[j] >= .5).length >= 2); let bj = 0; for (let j = 1; j < D.n; j++) if (sc[j] > sc[bj]) bj = j;
+        const f = D.meta.faces[bj]; nameCtx = g ? (sort[`pn:${g.key}`] ? null : { key: g.key }) : { ids: [...hit].slice(0, 800).map(i => items[i].id), face: [D.meta.ids[f[0]], f[1], f[2], f[3], f[4]] }; }
       if (hit.size) showSet(hit, 'me', faceStyle);
       showMaybe(maybe.slice(0, 120).map(x => x[1]));
     } catch (e) { console.error(e); none('Something went wrong', 'Check your internet and try again.'); }
@@ -647,6 +654,18 @@
     const r = el.getBoundingClientRect(), k = 2.5;
     Z.z = k; Z.x = (r.left + r.width / 2 - cx) * (k - 1); Z.y = (r.top + r.height / 2 - cy) * (k - 1); zApply(true);
   }
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'name-f') return; e.preventDefault();
+    const box = $('#mine-name'), name = $('#name-in').value.trim().replace(/\s+/g, ' '), ctx = nameCtx;
+    if (!ctx || name.length < 2) return $('#name-in').focus();
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const r = await fetch(EDGE + '/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ...ctx }) }).then(r => r.json());
+      if (!r.ok) throw new Error(r.error);
+      localStorage.setItem('pv-named:' + (ctx.key || 'me'), '1');
+      box.innerHTML = `<p class="mine-name-done">Thank you. <b>${esc(name)}</b> will show here once the family approves it.</p>`;
+    } catch (er) { btn.disabled = false; btn.textContent = 'Save'; box.querySelector('.mine-name-n').textContent = er.message || 'Could not save. Check your internet.'; }
+  });
   const picked = new Set();
   let pseudo = false;
   let saveFew = () => {};
@@ -689,7 +708,8 @@
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
-      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; foundSet = new Set(pp.items); foundFace = p.querySelector('.ring').getAttribute('style'); showSet(foundSet, 'me', foundFace, pp.name || 'Family'); return showMaybe((pp.maybe || []).slice(0, 120), pp.name ? `Is this ${pp.name} too?` : ''); }
+      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; nameCtx = pp.key && !pp.name ? { key: pp.key, other: 1 } : null; foundSet = new Set(pp.items); foundFace = p.querySelector('.ring').getAttribute('style'); showSet(foundSet, 'me', foundFace, pp.name || 'Family'); return showMaybe((pp.maybe || []).slice(0, 120), pp.name ? `Is this ${pp.name} too?` : ''); }
+      if (e.target.closest('[data-name-open]')) { const box = $('#mine-name'); box.innerHTML = `<form class="mine-name-f" id="name-f"><input id="name-in" maxlength="30" autocomplete="name" placeholder="${nameCtx?.other ? 'Their name' : 'Your name'}" aria-label="Name"><button class="btn small wine" type="submit">Save</button></form><p class="mine-name-n">The family checks names before they show.</p>`; $('#name-in').focus(); return; }
       if (e.target.closest('[data-mine-close]')) { clearFound(); return $('#find').scrollIntoView({ behavior: 'smooth' }); }
       if (e.target.closest('[data-mine-dl]')) return $('#found-dl').click();
       if (e.target.closest('[data-mine-play]')) { const ps = filtered.filter(i => i.k === 'p'); if (ps.length) { open(ps[0], ps); play(); } return; }
