@@ -18,7 +18,7 @@ h1{font:500 26px/1 Cormorant,Georgia,serif;color:var(--wine);margin:0}
 .tabs{max-width:1180px;margin:10px auto 0;display:flex;gap:4px;overflow-x:auto}
 .tabs button{flex:none;border:0;background:none;padding:10px 14px;font:600 14px Montserrat,system-ui,sans-serif;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer}
 .tabs button.on{color:var(--wine);border-color:var(--wine)}
-.tabs b{font-weight:600;opacity:.7;margin-left:4px}
+.tabs .tf{display:inline-block;width:26px;height:26px;border-radius:50%;vertical-align:middle;margin-right:6px}.tabs b{font-weight:600;opacity:.7;margin-left:4px}
 main{max-width:1180px;margin:auto;padding:6px 16px 90px}
 .help{color:var(--muted);margin:16px 0 4px;font-size:14px}
 h2{font:600 13px Montserrat,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:26px 0 10px}
@@ -34,7 +34,7 @@ dialog::backdrop{background:#120609e6}
 </style>
 </head>
 <body>
-<header><div class="hd"><h1>Check family photos</h1><span class="state" id="state"></span></div><div class="tabs" id="tabs"></div></header>
+<header><div class="hd"><h1>Check photos by face</h1><span class="state" id="state"></span></div><div class="tabs" id="tabs"></div></header>
 <main id="main"></main>
 <dialog id="big"><img alt=""></dialog>
 <script>
@@ -50,7 +50,7 @@ dialog::backdrop{background:#120609e6}
   const isOn = (p, r) => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; };
   let cur = 0;
   const count = p => p.rows.filter(r => !hidden(r[0]) && isOn(p, r)).length;
-  function tabs() { $('#tabs').innerHTML = rv.people.map((p, k) => `<button type="button" data-t="${k}" class="${k === cur ? 'on' : ''}">${p.name}<b>${count(p)}</b></button>`).join(''); }
+  function tabs() { $('#tabs').innerHTML = rv.people.map((p, k) => `<button type="button" data-t="${k}" class="${k === cur ? 'on' : ''}">${p.guest ? `<i class="tf" style="${face(p.rows.filter(r => r[2]).sort((a, c) => c[1] - a[1])[0] || p.rows[0])}"></i>` : ''}${p.name}<b>${count(p)}</b></button>`).join(''); }
   function face(r) {
     const [id, , , x, y, w, h] = r, [W, H] = dim[id] || [4, 3], T = 100;
     const side = Math.min(Math.max(w * W, h * H) * 1.9, W, H), cx = (x + w / 2) * W, cy = (y + h / 2) * H;
@@ -62,7 +62,7 @@ dialog::backdrop{background:#120609e6}
   function show() {
     const p = rv.people[cur], rows = p.rows.filter(r => !hidden(r[0]));
     const ai = rows.filter(r => r[2]), may = rows.filter(r => !r[2]);
-    $('#main').innerHTML = `<p class="help">These are the photos the AI thinks are <b>${p.name}</b>. Tap a face to remove it if it is someone else. Least sure ones are first. Saves by itself.</p>
+    $('#main').innerHTML = `<p class="help">${p.guest ? 'Guests with the most photos. If this is you or someone you know well, check it; it makes their selfie search exact. ' : ''}These are the photos the AI thinks are <b>${p.name}</b>. Tap a face to remove it if it is someone else. Least sure ones are first. Saves by itself.</p>
       <h2>AI picked · ${ai.length}</h2><div class="grid">${ai.map(r => tile(p, r)).join('')}</div>
       ${may.length ? `<h2>Maybe ${p.name} · tap to add</h2><div class="grid">${may.map(r => tile(p, r)).join('')}</div>` : ''}`;
     document.querySelectorAll('.f').forEach(b => io.observe(b)); tabs();

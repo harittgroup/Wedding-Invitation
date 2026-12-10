@@ -24,6 +24,7 @@
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
 
   // ---------- Data ----------
+  let guests = [];
   async function load() {
     try {
       const r = await fetch('index.json', { cache: 'no-cache' });
@@ -36,7 +37,7 @@
       people = d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
       hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
-    let sort = {};
+    let sort = {}; guests = [];
     if (!mock) {
       sort = await fetch(`${EDGE}/sort`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
       items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || (!it.pick && it.nsfw) || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
@@ -62,6 +63,7 @@
       const unsure = p => p.rows.filter(r => !r[2] && !sort[`pp:${p.key}:${r[0]}`]).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide);
       for (const p of rv.people) {
         const L = pick(p);
+        if (p.guest) { const no = new Set(p.rows.filter(r => sort[`pp:${p.key}:${r[0]}`] === 'no').map(r => pos.get(r[0]))); if (p.rows.some(r => sort[`pp:${p.key}:${r[0]}`])) guests.push({ seeds: p.seeds, yes: L, no }); continue; }
         if (p.key === 'pulkit' && people[0]) { people[0].items = L; people[0].maybe = unsure(p); }
         else if (p.key === 'varsha' && people[1]) { people[1].items = L; people[1].maybe = unsure(p); }
         else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
@@ -599,6 +601,8 @@
         if (v > (best.get(i) ?? -1)) best.set(i, v);
       }
       const hit = new Set(sure), maybe = [];
+      // A guest checked by the owner (photos/review/): if the selfie is that guest, use the checked list.
+      for (const g of guests) if (g.seeds.filter(j => sc[j] >= .5).length >= 2) { g.no.forEach(i => { hit.delete(i); best.delete(i); }); g.yes.forEach(i => { if (!items[i].hide) hit.add(i); }); }
       best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .38 : MAYBE)) maybe.push([v, i]); });
       note('Done', 100);
       maybe.sort((a, b) => b[0] - a[0]);
