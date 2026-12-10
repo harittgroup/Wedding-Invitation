@@ -457,10 +457,11 @@
     const js = all.filter(j => { const f = m.faces[j]; return f[3] >= .035 && f[3] >= mx * .4 && f[5] >= .5 && f[1] > .005 && f[1] + f[3] < .995; }).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
     if (!js.length) return;
     box.innerHTML = js.map(j => { const f = m.faces[j], k = faceOwner(it, f.slice(1, 5)), p = people[k];
-      return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden><b>Is this you?</b><button type="button" data-vf-me>Yes, this is me</button><button type="button" data-vf-other>No, someone else</button>${vfPick()}</div>`;
+      return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden>${vfAskHTML()}</div>`;
     box.hidden = false;
   }
   let vfJ = null;
+  const vfAskHTML = () => `<b>Is this you?</b><button type="button" data-vf-me>Yes, this is me</button><button type="button" data-vf-other>No, someone else</button>${vfPick()}`;
   // "Or is it one of them?": the people already named in the album, one tap to say who it is.
   const vfPick = () => { const ps = people.map((p, k) => [p, k]).filter(([p]) => p.name && p.name !== 'Together' && p.st); if (!ps.length) return '';
     return `<div class="vf-pick"><span>Or is it one of them?</span><div class="vf-pick-row">${ps.map(([p, k]) => `<button type="button" data-vf-is="${k}"><i style="${p.st}"></i><span>${esc(p.name)}</span></button>`).join('')}</div></div>`; };
@@ -473,6 +474,9 @@
       const r = await fetch(EDGE + (key ? '/name/owner' : '/name') + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(key ? { key, add: data } : data) }).then(r => r.json()).catch(() => ({}));
       if (!r.ok && key) { const g = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()); if (!g.ok) throw new Error(g.error); ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`; return; }
       if (!r.ok) throw new Error(r.error);
+      if (vPick && foundSet) { const i = it.i, same = (p.key || 'p:' + p.name) === mbKey;
+        if (same && !foundSet.has(i)) { foundSet.add(i); mbSave([i], [i]); mbDirty = true; } else if (!same) mbSave([i], []);
+        $(`#maybe-row .mb[data-mb="${i}"]`)?.remove(); mbAll = mbAll.filter(x => x !== i); maybeSet = maybeSet.filter(x => x !== i); if (!mbAll.length) $('#maybe').hidden = true; syncMaybe(); const vp = $('#v-pick'); if (vp) vp.hidden = true; }
       const chip = $('.vf.on'); if (chip) { chip.classList.remove('new', 'on'); chip.dataset.vp = k; chip.querySelector('span').textContent = p.name; }
       if (key) { if (!p.items.includes(it.i)) p.items.push(it.i); ask.innerHTML = `<b>Done. This photo is now in ${esc(p.name)}'s photos.</b>`; return; }
       ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`;
@@ -495,7 +499,7 @@
   }
   $('#v-faces')?.addEventListener('click', e => {
     const c = e.target.closest('[data-vf]');
-    if (c) { if (c.dataset.vp) { const k = c.dataset.vp; close(); return $(`[data-person="${k}"]`)?.click(); } vfJ = +c.dataset.vf; $$('.vf').forEach(x => x.classList.toggle('on', x === c)); $('#vf-ask').hidden = false; return; }
+    if (c) { if (c.dataset.vp) { const k = c.dataset.vp; close(); return $(`[data-person="${k}"]`)?.click(); } vfJ = +c.dataset.vf; $$('.vf').forEach(x => x.classList.toggle('on', x === c)); const ask = $('#vf-ask'); ask.innerHTML = vfAskHTML(); ask.hidden = false; return; }
     const vi = e.target.closest('[data-vf-is]'); if (vi) return faceIs(+vi.dataset.vfIs);
     if (e.target.closest('[data-vf-me]')) return faceFind(false);
     if (e.target.closest('[data-vf-other]')) return faceFind(true);
