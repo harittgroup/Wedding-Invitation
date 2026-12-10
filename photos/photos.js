@@ -4,6 +4,7 @@
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   const EDGE = 'https://media.haritt.com';
   // Haritt Albums: other clients' albums live at albums.haritt.com/<slug>/ and share this code (G.slug set in their data.js).
+  const MB_MIN = .36, MB_MAX = 36; // "Is this you too?": only fairly likely photos, best 36
   const SLUG = G.slug || '', Q = SLUG ? `?a=${SLUG}` : '', SH = SLUG ? '../photos/' : '';
   const VID = 'https://video.haritt.com';
   let vidSet = new Set();
@@ -66,7 +67,7 @@
       const pos = new Map(items.map(it => [it.id, it.i]));
       const pick = p => { const have = new Set(p.rows.map(r => r[0])), add = Object.keys(sort).filter(k => k.startsWith(`pp:${p.key}:`) && sort[k] === 'yes').map(k => k.slice(p.key.length + 4)).filter(id => !have.has(id));
         return p.rows.filter(r => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; }).map(r => r[0]).concat(add).map(id => pos.get(id)).filter(i => i != null); };
-      const unsure = p => p.rows.filter(r => !r[2] && !sort[`pp:${p.key}:${r[0]}`]).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide);
+      const unsure = p => p.rows.filter(r => !r[2] && r[1] >= MB_MIN && !sort[`pp:${p.key}:${r[0]}`]).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide).slice(0, MB_MAX);
       for (const p of rv.people) {
         if (sort[`pn:${p.key}`]) p.name = sort[`pn:${p.key}`];
         const L = pick(p);
@@ -637,8 +638,13 @@
   }
 
   // ---------- Selfie search with ArcFace prints (same model as the photo index) ----------
-  let arcData = null, maybeSet = [], foundSet = null, foundFace = '';
-  const SURE = .42, MAYBE = .30;
+  let arcData = null, maybeSet = [], foundSet = null, foundFace = '', foundWho = '', mbKey = 'me', mbAll = [], mbTitle = '';
+  // Maybe-row answers are remembered on this phone: a photo once answered is never asked again, and "yes" photos come back next time.
+  const MBK = 'pv-mb' + (SLUG ? ':' + SLUG : ''), MB_PAGE = 12;
+  const mbLoad = () => { try { const m = JSON.parse(localStorage.getItem(MBK)); if (m && m.seen) return m; } catch {} return { seen: [], yes: {} }; };
+  const mbSave = (shown, picked) => { const m = mbLoad(), s = new Set(m.seen); shown.forEach(i => s.add(items[i].id)); m.seen = [...s].slice(-4000); const y = new Set(m.yes[mbKey] || []); picked.forEach(i => y.add(items[i].id)); m.yes[mbKey] = [...y]; try { localStorage.setItem(MBK, JSON.stringify(m)); } catch {} };
+  const mbYes = key => { const ids = new Set(mbLoad().yes[key] || []); return items.filter(it => ids.has(it.id) && !it.hide).map(it => it.i); };
+  const SURE = .42;
   async function arcPrints() {
     if (arcData) return arcData;
     const [meta, bin] = await Promise.all([arcMeta(), fetch('arc.bin', { cache: 'no-cache' }).then(r => r.arrayBuffer())]);
@@ -675,8 +681,8 @@
     const hit = new Set(sure), maybe = [];
     // A guest checked by the owner (photos/review/): if the selfie is that guest, use the checked list.
     for (const g of guests) if (g.seeds.filter(j => sc[j] >= .5).length >= 2) { g.no.forEach(i => { hit.delete(i); best.delete(i); }); g.yes.forEach(i => { if (!items[i].hide) hit.add(i); }); }
-    best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .30 : MAYBE)) maybe.push([v, i]); });
-          maybe.sort((a, b) => b[0] - a[0]);
+    best.forEach((v, i) => { if (!hit.has(i) && v >= MB_MIN) maybe.push([v, i]); });
+    maybe.sort((a, b) => b[0] - a[0]); maybe.length = Math.min(maybe.length, MB_MAX);
     return { sc, hit, maybe, cs };
   }
   async function arcSearch(faceStyle) {
@@ -692,20 +698,36 @@
       const { sc, hit, maybe, cs } = arcMatch(D, me.prints);
       note('Done', 100);
       if (!hit.size && !maybe.length) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
-      closeSheet(); foundSet = hit; foundFace = faceStyle;
+      closeSheet(); foundFace = faceStyle; foundWho = '';
+      // Already a known person (People row)? Use the family-checked list, not a fresh guess.
+      let who = null, bo = .6;
+      if (hit.size >= 5) people.forEach(pp => { if (!pp.items || pp.items.length < 5 || pp.name === 'Together') return; const S = new Set(pp.items); let o = 0; hit.forEach(i => { if (S.has(i)) o++; }); o /= Math.min(hit.size, pp.items.length); if (o >= bo) { bo = o; who = pp; } });
+      mbKey = who ? (who.key || 'p:' + who.name) : 'me';
+      foundSet = new Set([...(who ? who.items : hit), ...mbYes(mbKey)]);
+      if (who) { nameCtx = null; showSet(foundSet, 'me', faceStyle); return showMaybe(who.maybe || []); }
       // For "Add your name": the matched guest face if there is one, else this selfie's photos and best face.
       { const g = guestKeys.find(g => g.seeds.filter(j => sc[j] >= .5).length >= 2); let bj = 0; for (let j = 1; j < D.n; j++) if (sc[j] > sc[bj]) bj = j;
         const f = D.meta.faces[bj]; nameCtx = g ? (sort[`pn:${g.key}`] ? null : { key: g.key }) : { ids: [...hit].slice(0, 800).map(i => items[i].id), face: [D.meta.ids[f[0]], f[1], f[2], f[3], f[4]] }; }
-      if (hit.size) showSet(hit, 'me', faceStyle);
-      showMaybe(maybe.slice(0, 200).map(x => x[1]));
+      if (foundSet.size) showSet(foundSet, 'me', faceStyle);
+      showMaybe(maybe.map(x => x[1]));
     } catch (e) { console.error(e); none('Something went wrong', 'Check your internet and try again.'); }
   }
   function showMaybe(list, title) {
-    maybeSet = list; const box = $('#maybe'); if (!box) return;
-    const t = box.querySelector('.maybe-t b'); if (t) t.textContent = title || 'Are these you too?';
-    if (!list.length) { box.hidden = true; return; }
-    $('#maybe-row').innerHTML = list.map(i => `<button type="button" class="mb" data-mb="${i}" aria-pressed="false"><img src="${img(items[i].id, 640)}" alt="" loading="lazy"><i><svg><use href="#i-check"/></svg></i><span class="mb-z" data-mbz="${i}" role="button" aria-label="See full photo">⤢</span></button>`).join('');
-    $('#maybe-n').textContent = list.length; box.hidden = false; syncMaybe();
+    const box = $('#maybe'); if (!box) return;
+    const seen = new Set(mbLoad().seen), have = foundSet || new Set();
+    mbAll = list.filter(i => !have.has(i) && !items[i].hide && !seen.has(items[i].id)); mbTitle = title || 'Are these you too?'; maybeSet = [];
+    if (!mbAll.length) { box.hidden = true; return; }
+    $('#maybe-row').innerHTML = ''; mbMore(); box.hidden = false;
+  }
+  // Best guesses first, a few at a time, with a clear count.
+  function mbMore() {
+    const add = mbAll.slice(maybeSet.length, maybeSet.length + MB_PAGE); maybeSet = maybeSet.concat(add);
+    $('#maybe-row').insertAdjacentHTML('beforeend', add.map(i => `<button type="button" class="mb" data-mb="${i}" aria-pressed="false"><img src="${img(items[i].id, 640)}" alt="" loading="lazy"><i><svg><use href="#i-check"/></svg></i><span class="mb-z" data-mbz="${i}" role="button" aria-label="See full photo">⤢</span></button>`).join(''));
+    const left = mbAll.length - maybeSet.length, t = $('#maybe .maybe-t b');
+    if (t) t.textContent = mbTitle;
+    $('#maybe-n').textContent = mbAll.length > MB_PAGE ? `${maybeSet.length} of ${mbAll.length}` : String(mbAll.length);
+    const mo = $('#maybe-more'); if (mo) { mo.hidden = !left; mo.textContent = `${Math.min(left, MB_PAGE)} more`; }
+    syncMaybe();
   }
   const syncMaybe = () => { const n = $$('#maybe-row .mb[aria-pressed="true"]').length; $('#maybe-add').disabled = !n; $('#maybe-add span').textContent = n ? `Add ${n}` : 'Add'; };
 
@@ -768,8 +790,9 @@
     document.addEventListener('click', e => {
       const mz = e.target.closest('[data-mbz]'); if (mz) { const L = maybeSet.map(i => items[i]); L.pick = 1; return open(items[+mz.dataset.mbz], L); }
       const mb = e.target.closest('[data-mb]'); if (mb) { mb.setAttribute('aria-pressed', mb.getAttribute('aria-pressed') !== 'true'); return syncMaybe(); }
-      if (e.target.closest('#maybe-no')) { $('#maybe').hidden = true; return; }
-      if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []); $$('#maybe-row .mb[aria-pressed="true"]').forEach(b => set.add(+b.dataset.mb)); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace); }
+      if (e.target.closest('#maybe-more')) return mbMore();
+      if (e.target.closest('#maybe-no')) { mbSave(maybeSet, []); $('#maybe').hidden = true; return; }
+      if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []), pk = $$('#maybe-row .mb[aria-pressed="true"]').map(b => +b.dataset.mb); pk.forEach(i => set.add(i)); mbSave(maybeSet, pk); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace, foundWho || undefined); }
       if (e.target.closest('[data-sel-go]')) return selOn ? selEnd() : selStart();
       if (e.target.closest('#sel-x')) return selEnd();
       if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return set.length <= 1 ? saveFew(set) : openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
@@ -783,7 +806,7 @@
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
-      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; nameCtx = pp.key && !pp.name ? { key: pp.key, other: 1 } : null; foundSet = new Set(pp.items); foundFace = p.querySelector('.ring').getAttribute('style'); showSet(foundSet, 'me', foundFace, pp.name || 'Family'); return showMaybe((pp.maybe || []).slice(0, 200), pp.name ? `Is this ${pp.name} too?` : ''); }
+      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; nameCtx = pp.key && !pp.name ? { key: pp.key, other: 1 } : null; mbKey = pp.key || 'p:' + (pp.name || p.dataset.person); foundSet = new Set([...pp.items, ...mbYes(mbKey)]); foundFace = p.querySelector('.ring').getAttribute('style'); foundWho = pp.name || 'Family'; showSet(foundSet, 'me', foundFace, foundWho); return showMaybe(pp.maybe || [], pp.name ? `Is this ${pp.name} too?` : ''); }
       if (e.target.closest('[data-name-open]')) { const box = $('#mine-name'); box.innerHTML = `<form class="mine-name-f" id="name-f"><input id="name-in" maxlength="30" autocomplete="name" placeholder="${nameCtx?.other ? 'Their name' : 'Your name'}" aria-label="Name"><button class="btn small wine" type="submit">Save</button></form><p class="mine-name-n">The family checks names before they show.</p>`; $('#name-in').focus(); return; }
       if (e.target.closest('[data-mine-close]')) { clearFound(); return $('#find').scrollIntoView({ behavior: 'smooth' }); }
       if (e.target.closest('[data-mine-dl]')) return $('#found-dl').click();
