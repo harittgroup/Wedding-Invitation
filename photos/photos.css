@@ -782,3 +782,11 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 .vf-pick-row i{width:44px;height:44px;border-radius:50%;background-color:#3a2a22;box-shadow:0 0 0 2px #c9a14e;display:block}
 .vf-pick-row span{max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vf-ask{flex-wrap:wrap}
+.v-faces{width:100%;box-sizing:border-box;min-width:0}
+.vf-ask{min-width:0;max-width:100%}
+.vf-pick{min-width:0;max-width:100%;width:100%}
+.vf-pick-row{max-width:100%;justify-content:flex-start}
+.vf-pick-row i{background-size:cover;background-position:center}
+.vf-ask .vf-pick-row button{width:64px}
+.vf-pick-row span{max-width:64px}
+@media (max-width:700px){.vf-ask{gap:6px 8px}.vf-ask>b{flex-basis:100%;text-align:center}}
