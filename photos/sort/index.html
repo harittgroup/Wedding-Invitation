@@ -41,20 +41,20 @@ dialog::backdrop{background:#120609e6}
 </style>
 </head>
 <body>
-<header><div class="hd"><h1>Sort photos</h1><div class="tabs" id="tabs"></div><div class="state" id="state"></div></div></header>
+<header><div class="hd"><h1>Sort photos</h1><a href="../review/" style="font:600 13px Montserrat,system-ui,sans-serif;color:var(--wine);white-space:nowrap">Check family photos →</a><div class="tabs" id="tabs"></div><div class="state" id="state"></div></div></header>
 <p class="help">Tap where each photo belongs. <b>Hide</b> removes it from the album. Changes save on their own and show in the album within a minute.</p>
 <main id="grid"></main>
 <dialog id="big"><img alt=""></dialog>
 <script src="../data.js"></script>
 <script>
 (async () => {
-  const EDGE = 'https://media.haritt.com', $ = s => document.querySelector(s);
+  const EDGE = 'https://media.haritt.com', $ = s => document.querySelector(s), Q = window.ALBUM_SLUG ? '?a=' + window.ALBUM_SLUG : '';
   const hk = new URLSearchParams(location.hash.slice(1)).get('k');
   if (hk) { localStorage.setItem('pv-sort-key', hk); history.replaceState(null, '', location.pathname); }
   const KEY = localStorage.getItem('pv-sort-key');
   if (!KEY) { document.body.innerHTML = '<div class="lock"><h1>Private page</h1><p>Please open the sorting link you were sent.</p></div>'; return; }
   const OCC = [...GALLERY.occasions.map(o => [o.id, o.id === "anniversary" ? "Anniversary (1 Dec)" : o.name]), ["hide", "Hide"]];
-  const [idx, sort] = await Promise.all([fetch('../index.json', { cache: 'no-cache' }).then(r => r.json()), fetch(EDGE + '/sort', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+  const [idx, sort] = await Promise.all([fetch('../index.json', { cache: 'no-cache' }).then(r => r.json()), fetch(EDGE + '/sort' + Q, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
   const items = idx.items.filter(it => !/\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n));
   const auto = it => it.nsfw ? 'hide' : (it.t && (GALLERY.skip || []).some(([a, b]) => it.t >= a && it.t < b)) ? 'hide' : (GALLERY.occasions.find(o => it.t && it.t >= o.from && it.t < o.to) || {}).id || it.g || '';
   const where = it => sort[it.id] || auto(it);
@@ -68,7 +68,7 @@ dialog::backdrop{background:#120609e6}
   function grid() {
     const f = TABS.find(t => t[0] === tab)[2], list = items.filter(f);
     $('#grid').innerHTML = list.length ? list.map(it => `<div class="card" data-id="${it.id}">
-      <div class="ph" style="background-image:url(${EDGE}/img/${it.id}/w480)">${it.k === 'v' ? '<span class="v">VIDEO</span>' : ''}</div>
+      <div class="ph" style="background-image:url(${EDGE}/img/${it.id}/w480${Q})">${it.k === 'v' ? '<span class="v">VIDEO</span>' : ''}</div>
       <div class="meta">${it.t ? it.t.replace('T', ' ').slice(5, 16) : it.g ? 'Best guess' : 'No time on photo'} · ${it.n}</div>
       <div class="btns">${OCC.map(([id, n]) => `<button data-o="${id}" class="${id === 'hide' ? 'hide ' : ''}${where(it) === id ? 'on' : ''}">${n}</button>`).join('')}</div></div>`).join('')
       : '<div class="empty">Nothing here. All sorted.</div>';
@@ -77,7 +77,7 @@ dialog::backdrop{background:#120609e6}
     const set = { ...pend }; if (!Object.keys(set).length) return;
     state('Saving…');
     try {
-      const r = await fetch(EDGE + '/sort', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, set }) });
+      const r = await fetch(EDGE + '/sort' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, set }) });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || 'Could not save');
       Object.keys(set).forEach(k => { if (pend[k] === set[k]) delete pend[k]; });
@@ -97,7 +97,7 @@ dialog::backdrop{background:#120609e6}
       tabs(); state('Unsaved changes'); clearTimeout(timer); timer = setTimeout(save, 1500);
       return;
     }
-    const ph = e.target.closest('.ph'); if (ph) { const d = $('#big'); d.querySelector('img').src = `${EDGE}/img/${ph.parentNode.dataset.id}/w1600`; d.showModal(); return; }
+    const ph = e.target.closest('.ph'); if (ph) { const d = $('#big'); d.querySelector('img').src = `${EDGE}/img/${ph.parentNode.dataset.id}/w1600${Q}`; d.showModal(); return; }
     if (e.target.closest('dialog')) $('#big').close();
   });
   addEventListener('beforeunload', e => { if (Object.keys(pend).length) { save(); e.preventDefault(); } });

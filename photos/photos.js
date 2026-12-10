@@ -3,19 +3,22 @@
   const body = document.body;
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   const EDGE = 'https://media.haritt.com';
+  // Haritt Albums: other clients' albums live at albums.haritt.com/<slug>/ and share this code (G.slug set in their data.js).
+  const MB_MIN = .36, MB_MAX = 36, mbW = new Map(); // face width each suggestion is based on // "Is this you too?": only fairly likely photos, best 36
+  const SLUG = G.slug || '', Q = SLUG ? `?a=${SLUG}` : '', SH = SLUG ? '../photos/' : '';
   const VID = 'https://video.haritt.com';
   let vidSet = new Set();
   fetch(`${VID}/v/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (j?.ids) vidSet = new Set(j.ids); }).catch(() => {});
   const BEST = 16;
   const bucket = px => [1280, 1920, 2560].find(b => b >= px) || 2560;
-  const img = (id, w, h) => `${EDGE}/img/${id}/w${w}${h ? '-h' + h : ''}`;
+  const img = (id, w, h) => `${EDGE}/img/${id}/w${w}${h ? '-h' + h : ''}${Q}`;
   const direct = (id, w) => `https://lh3.googleusercontent.com/d/${id}=w${w}`;
   const big = id => { const w = bucket(innerWidth * DPR), h = bucket(innerHeight * DPR); return img(id, w, h); };
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dur = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  const fileName = it => `Pulkit-Varsha-${it.occ.name.replace(/\W+/g, '-')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
-  const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}`;
+  const fileName = it => `${(G.couple || 'Album').replace(/\W+/g, '-')}-${it.occ.name.replace(/\W+/g, '-')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
+  const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}${SLUG ? '&a=' + SLUG : ''}`;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   let arcOn = false, items = [], clusters = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover, art = null;
@@ -24,6 +27,9 @@
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
 
   // ---------- Data ----------
+  document.addEventListener('contextmenu', e => { if (e.target.closest('.tile, .maybe-row')) e.preventDefault(); });
+  let guests = [], guestKeys = [], nameCtx = null, rvData = null, arcMetaP = null;
+  const arcMeta = () => arcMetaP || (arcMetaP = fetch('arc.json', { cache: 'no-cache' }).then(r => r.json()).then(m => { m.byImg = new Map(); m.faces.forEach((f, j) => { const id = m.ids[f[0]]; if (!m.byImg.has(id)) m.byImg.set(id, []); m.byImg.get(id).push(j); }); return m; }));
   async function load() {
     try {
       const r = await fetch('index.json', { cache: 'no-cache' });
@@ -33,13 +39,15 @@
       items = d.items.map((it, i) => ({ ...it, i, r: it.w && it.h ? +(it.w / it.h).toFixed(3) : 1.333 }));
       const [gn, bn] = (G.couple || '').split(/\s*&\s*/);
       arcOn = !!d.arc && (!!G.arcLive || /[?&]arc=1/.test(location.search)); clusters = (d.people || []).map(c => new Set(c.items));
-      people = d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
+      people = SLUG ? [] : d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
       hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
+    let sort = {}; guests = [];
     if (!mock) {
-      const sort = await fetch(`${EDGE}/sort`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+      sort = await fetch(`${EDGE}/sort${Q}`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
       items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || (!it.pick && it.nsfw) || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
       fillTimes(items);
+      occs.forEach(o => { if (sort[`on:${o.id}`]) o.name = sort[`on:${o.id}`]; });
       items.forEach(it => { if (!it.pick && it.t && (G.skip || []).some(([a, b]) => it.t >= a && it.t < b)) it.hide = true; });
     }
     items.forEach(it => {
@@ -51,8 +59,39 @@
     if (art?.faces?.length) {
       const by = Object.fromEntries(art.faces.map(f => [f.key, f])), keys = ['groom', 'bride', 'both'];
       people.forEach((p, k) => { const f = by[keys[k]]; if (f) p.art = f.img; });
-      art.faces.filter(f => !keys.includes(f.key)).forEach(f => people.push({ items: f.items, art: f.img, name: f.name || '', fam: !!f.fam || !f.name }));
+      art.faces.filter(f => !keys.includes(f.key)).forEach(f => people.push({ items: f.items, art: f.img, name: sort[`pn:a${f.key}`] || f.name || '', fam: !!f.fam || !f.name, key: `a${f.key}` }));
     }
+    // Family faces checked by the owner (photos/review/): AI list, minus faces he removed, plus faces he added.
+    const rv = rvData = mock ? null : await fetch('review.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (rv?.people) {
+      const pos = new Map(items.map(it => [it.id, it.i]));
+      const pick = p => { const have = new Set(p.rows.map(r => r[0])), add = Object.keys(sort).filter(k => k.startsWith(`pp:${p.key}:`) && sort[k] === 'yes').map(k => k.slice(p.key.length + 4)).filter(id => !have.has(id));
+        return p.rows.filter(r => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; }).map(r => r[0]).concat(add).map(id => pos.get(id)).filter(i => i != null); };
+      const unsure = p => p.rows.filter(r => !r[2] && r[1] >= MB_MIN && !sort[`pp:${p.key}:${r[0]}`] && (mbW.set(`${p.key}:${r[0]}`, r[5]), 1)).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide).slice(0, MB_MAX);
+      for (const p of rv.people) {
+        if (sort[`pn:${p.key}`]) p.name = sort[`pn:${p.key}`];
+        const L = pick(p);
+        if (p.guest) { guestKeys.push({ seeds: p.seeds, key: p.key }); const no = new Set(p.rows.filter(r => sort[`pp:${p.key}:${r[0]}`] === 'no').map(r => pos.get(r[0]))); if (p.rows.some(r => sort[`pp:${p.key}:${r[0]}`])) guests.push({ seeds: p.seeds, yes: L, no, key: p.key }); }
+        // Same person as an older unnamed "Family" face? One face only: the checked list wins.
+        const S = new Set(L); let m = -1, mo = .75;
+        people.forEach((x, k) => { if (!x.art || !x.fam || x.checked || !L.length) return; const o = x.items.filter(i => S.has(i)).length / Math.min(x.items.length, L.length); if (o >= mo) { mo = o; m = k; } });
+        if (p.guest) {
+          if (m >= 0) Object.assign(people[m], { items: L, maybe: unsure(p), checked: 1, key: p.key }, sort[`pn:${p.key}`] ? { name: p.name } : {});
+          // Guests the owner named show in the face row too.
+          else if (sort[`pn:${p.key}`] && L.length) { const b = p.rows.filter(r => (r[2] || sort[`pp:${p.key}:${r[0]}`] === 'yes') && pos.has(r[0]) && sort[`pp:${p.key}:${r[0]}`] !== 'no' && r[5] < 1).sort((a, c) => c[1] - a[1]).slice(0, 25).sort((a, c) => c[5] * c[6] - a[5] * a[6])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+          continue;
+        }
+        if (m >= 0 && !people[m].name && p.key !== 'pulkit' && p.key !== 'varsha') people.splice(m, 1);
+        if (p.key === 'pulkit' && people[0]) { people[0].items = L; people[0].maybe = unsure(p); }
+        else if (p.key === 'varsha' && people[1]) { people[1].items = L; people[1].maybe = unsure(p); }
+        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1]).slice(0, 25).sort((a, c) => c[5] * c[6] - a[5] * a[6])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: !p.main, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+      }
+      const tg = people.find(p => p.name === 'Together');
+      if (tg && people[0] && people[1]) { const s2 = new Set(people[1].items); tg.items = people[0].items.filter(i => s2.has(i)); }
+    }
+    // Faces guests named themselves (approved by the owner).
+    if (!mock) { const named = await fetch(EDGE + '/people' + Q, { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []); const pos = new Map(items.map(it => [it.id, it.i]));
+      for (const v of named) { const L = v.ids.map(id => pos.get(id)).filter(i => i != null), fi = pos.get(v.face?.[0]); if (!L.length || fi == null) continue; const same = people.find(p => p.name && p.name.toLowerCase() === String(v.name).toLowerCase()); if (same) { const S = new Set(same.items); L.forEach(i => S.has(i) || same.items.push(i)); continue; } people.push({ items: L, name: v.name, key: v.v, fam: true, guestNamed: 1, rep: [fi, ...v.face.slice(1)] }); } }
     people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
     occs.forEach(o => o.best = pickBest(o));
   }
@@ -132,7 +171,7 @@
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
       : `<img src="${img(it.id, 640)}"${it.fy != null ? ` style="object-position:50% ${Math.max(0, Math.min(100, it.fy - 8))}%"` : ''} alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
-    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more">+${it.more}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
+    return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more"><i></i>${it.more + 1}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
   }
   const coverOf = o => items.find(it => it.id === o.cover) || o.best.find(it => it.r > 1.2) || o.best[0] || o.items[0];
   const countLine = o => { const p = o.items.filter(i => i.k === 'p').length, v = o.items.length - p; return [p && plural(p, 'photo'), v && plural(v, 'video')].filter(Boolean).join(' · '); };
@@ -140,8 +179,8 @@
   function render() {
     const list = occs.filter(o => o.items.length);
     const shown = items.filter(i => !i.hide), photos = shown.filter(i => i.k === 'p').length, vids = shown.length - photos;
-    $('#cover-date').textContent = `${G.date} · ${G.place}`;
-    $('#cel-sub').textContent = `${plural(photos, 'photo')}${vids ? ` and ${plural(vids, 'video')}` : ''} across ${list.length} celebrations.`;
+    $('#cover-date').textContent = [G.date, G.place].filter(Boolean).join(' · ');
+    $('#cel-sub').textContent = `${plural(photos, 'photo')}${vids ? ` and ${plural(vids, 'video')}` : ''} across ${list.length === 1 ? 'the day' : list.length + ' celebrations'}.`;
 
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
@@ -189,10 +228,11 @@
         </div></section>`;
     }).join('');
 
-    const main0 = people.filter(p => p.name && !p.fam), fam = people.filter(p => !p.name || p.fam);
+    const rank = p => { const n = p.name || ''; return /mom|mummy|mother/i.test(n) ? 0 : /dad|papa|father/i.test(n) ? 1 : /aman/i.test(n) ? 2 : /bhabhi/i.test(n) ? 3 : p.name ? 4 : 5; };
+    const main0 = people.filter(p => p.name && !p.fam), fam = people.filter(p => !p.name || p.fam).sort((a, b) => rank(a) - rank(b) || b.items.length - a.items.length);
     const tg = main0.find(p => p.name === 'Together'), main = tg && main0.length === 3 ? [main0.find(p => p !== tg), tg, main0.filter(p => p !== tg)[1]] : main0;
     $('#people').classList.toggle('few', main.length <= 3);
-    const personHTML = (p, k) => {
+    const pStyle = p => {
       let st = '';
       if (p.art) st = `background-image:url('${artUrl(p.art)}')`;
       else if (p.ph) st = phStyle(p.ph);
@@ -202,10 +242,17 @@
         const left = Math.max(0, Math.min(W - side, cx - side / 2)), top = Math.max(0, Math.min(H - side, cy - side / 2));
         st = `background-image:url('${img(it.id, 1280)}');background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : left / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : top / (H - side) * 100).toFixed(1)}%`;
       }
+      return st;
+    };
+    const personHTML = (p, k) => {
+      const st = p.st = pStyle(p);
       return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) + ', ' : ''}${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
     };
     $('#people').insertAdjacentHTML('beforeend', [...main0, ...fam].map(p => personHTML(p, people.indexOf(p))).join(''));
-    const stack = $('#fy-stack'); if (stack) stack.innerHTML = [...fam.slice(0, 4), ...main.filter(p => p.name !== 'Together')].slice(0, 5).map(p => `<span style="${p.art ? `background-image:url('${artUrl(p.art)}')` : ''}"></span>`).join('');
+    { const fp = $('.fy2-people'); if (fp) fp.style.display = people.length ? '' : 'none'; }
+    // Top stack: the couple's family first (groom, bride, groom's mom & dad, elder brother, bhabhi).
+    const stack = $('#fy-stack'); if (stack) { const by = re => people.find(p => p.name && re.test(p.name)), fam6 = [people[0], people[1], by(/mom|mummy|maa\b|mother/i), by(/dad|papa|father/i), by(/aman/i), by(/bhabhi/i)].filter((p, k, a) => p && a.indexOf(p) === k);
+      stack.innerHTML = fam6.map(p => `<span style="${pStyle(p)}"></span>`).join(''); }
     syncFavPill();
   }
 
@@ -232,7 +279,7 @@
   // Near-identical shots taken seconds apart show as one photo (the sharpest) with a small "+N"; the viewer still has every one.
   function bursts(list) {
     const out = []; let grp = [], prev = 0;
-    const flush = () => { if (!grp.length) return; const top = grp.reduce((a, b) => ((b.q || 0) > (a.q || 0) ? b : a)); top.more = grp.length - 1; out.push(top); grp = []; };
+    const flush = () => { if (!grp.length) return; const top = grp.reduce((a, b) => ((b.q || 0) > (a.q || 0) ? b : a)); top.more = grp.length - 1; top.grp = grp.length > 1 ? grp.slice() : null; out.push(top); grp = []; };
     list.forEach(it => { const t = it.t ? Date.parse(it.t) : 0; if (!t || !prev || t - prev > 5000) flush(); grp.push(it); prev = t; });
     flush(); return out;
   }
@@ -243,10 +290,18 @@
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); more(); } }), { rootMargin: '900px 0px' });
     more();
   }
+  // Tap a stack: its photos spread out in place, right after it.
+  function unstack(t) {
+    const top = items[+t.dataset.i]; t.classList.remove('stack'); t.querySelector('.more')?.remove();
+    const rest = (top.grp || []).filter(m => m !== top);
+    t.insertAdjacentHTML('afterend', rest.map(tile).join(''));
+    let n = t.nextElementSibling; rest.forEach((_, k) => { if (!n) return; n.classList.add('popin'); n.style.animationDelay = (k * 45) + 'ms'; n = n.nextElementSibling; });
+    toast(rest.length + 1 + ' photos taken together');
+  }
   function expand(id) {
     const o = occs.find(o => o.id === id), g = $(`[data-grid="${id}"]`);
     if (!g) return;
-    if (!g.dataset.full) { g.dataset.full = 1; chunked(g, bursts(o.items.filter(i => i.k === 'p')), 40, true); }
+    if (!g.dataset.full) { g.dataset.full = 1; chunked(g, o.items.filter(i => i.k === 'p'), 40); /* every photo on its own: no stacks */ }
     return g;
   }
 
@@ -315,13 +370,14 @@
     const groups = occs.filter(o => o.items.length && o.id !== 'more').sort((x, y) => (x.from || 'z').localeCompare(y.from || 'z')).map(o => [o, o.items.filter(i => set.has(i.i))]).filter(g => g[1].length);
     const more = occs.find(o => o.id === 'more'); if (more) { const m = more.items.filter(i => set.has(i.i)); if (m.length) groups.push([more, m]); }
     const n = groups.reduce((a, g) => a + g[1].length, 0), nv = groups.reduce((a, g) => a + g[1].filter(i => i.k === 'v').length, 0);
-    const title = kind === 'favs' ? 'Your favourites' : who === 'You' ? 'Your photos' : who === 'Together' ? 'Pulkit & Varsha' : who ? `${who}'s photos` : 'Your photos';
+    const title = kind === 'favs' ? 'Your favourites' : who === 'You' ? 'Your photos' : who === 'Together' ? G.couple : who === 'Family' ? 'Their photos' : who ? `${who}'s photos` : 'Your photos';
     const faceHTML = kind === 'favs' ? '<span class="mine-face heart"><svg><use href="#i-heart"/></svg></span>' : `<span class="mine-face${(face || '').includes('--h') ? ' ph' : ''}" style="${face || ''}"></span>`;
     box.innerHTML = `<div class="mine-head">
         <button class="mine-back" type="button" data-mine-close><svg><use href="#i-l"/></svg>Back to album</button>
         ${faceHTML}
         <h2>${esc(title)}</h2>
         <p>${plural(n - nv, 'photo')}${nv ? ` and ${plural(nv, 'video')}` : ''} · ${groups.length === 1 ? groups[0][0].name : `${groups.length} celebrations`}</p>
+        ${kind !== 'favs' && nameCtx && !localStorage.getItem('pv-named:' + (nameCtx.key || 'me')) ? `<div class="mine-name" id="mine-name"><button type="button" class="mine-name-open" data-name-open>${nameCtx.other ? 'Know who this is? Add their name' : 'Add your name, so family can find you here'}</button></div>` : ''}
         <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button><button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button></div>
       </div>
       ${groups.length > 1 ? `<nav class="mine-chips" aria-label="Celebrations">${groups.map(([o, l]) => `<a href="#mine-${o.id}" data-mine-jump="${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}>${esc(o.name)}<small>${l.length}</small></a>`).join('')}</nav>` : ''}
@@ -373,16 +429,91 @@
     $('#v-dl').href = it.ph ? '#' : dlUrl(it);
     $('#v-dl span').textContent = it.k === 'v' ? 'Download video' : 'Download';
     $('#v-prev').disabled = idx === 0; $('#v-next').disabled = idx === list.length - 1;
-    syncFavBtn();
+    syncFavBtn(); renderFaces(it); syncPick();
     const nx = list[idx + 1]; if (nx && !nx.ph && nx.k === 'p') new Image().src = big(nx.id);
     if (!mock) history.replaceState(null, '', `#p=${it.id}`);
   }
   const go = (d, fade) => { const n = idx + d; if (n < 0 || n >= list.length) { if (playing) stop(); return false; } idx = n; show(fade, fade ? 0 : d); return true; };
+  // Faces in this photo: named ones open that person's photos; any other face can be "me" or "someone I know".
+  const iou = (a, b) => { const x = Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])), y = Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); return x * y / (a[2] * a[3] + b[2] * b[3] - x * y || 1); };
+  function faceOwner(it, box) {
+    let best = -1, bo = .3;
+    people.forEach((p, k) => {
+      if (!p.name || p.name === 'Together' || !p.items.includes(it.i)) return;
+      let b = null;
+      if (k < 2 || p.key) { const key = k === 0 ? 'pulkit' : k === 1 ? 'varsha' : p.key, rp = rvData?.people?.find(x => x.key === key); const r = rp?.rows.find(r => r[0] === it.id && r[5] < 1); if (r) b = r.slice(3, 7); }
+      if (p.rep && items[p.rep[0]] === it) b = p.rep.slice(1, 5);
+      if (b) { const o = iou(b, box); if (o > bo) { bo = o; best = k; } }
+    });
+    return best;
+  }
+  const faceStyle = (it, f) => { const W = it.w || 4, H = it.h || 3, side = Math.min(Math.max(f[3] * W, f[4] * H) * 1.8, W, H), cx = (f[1] + f[3] / 2) * W, cy = (f[2] + f[4] / 2) * H, l = Math.max(0, Math.min(W - side, cx - side / 2)), t = Math.max(0, Math.min(H - side, cy - side / 2));
+    return `background-image:url('${img(it.id, 640)}');background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : l / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : t / (H - side) * 100).toFixed(1)}%`; };
+  async function renderFaces(it) {
+    const box = $('#v-faces'); if (!box) return; box.hidden = true; box.innerHTML = '';
+    if (!arcOn || mock || it.k !== 'p' || it.ph) return;
+    const m = await arcMeta().catch(() => null); if (!m || list[idx] !== it) return;
+    const all = m.byImg.get(it.id) || [], mx = Math.max(0, ...all.map(j => m.faces[j][3]));
+    const js = all.filter(j => { const f = m.faces[j]; return f[3] >= .035 && f[3] >= mx * .4 && f[5] >= .5 && f[1] > .005 && f[1] + f[3] < .995; }).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
+    if (!js.length) return;
+    box.innerHTML = js.map(j => { const f = m.faces[j], k = faceOwner(it, f.slice(1, 5)), p = people[k];
+      return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden>${vfAskHTML()}</div>`;
+    box.hidden = false;
+  }
+  let vfJ = null;
+  const vfAskHTML = () => `<b>Is this you?</b><button type="button" data-vf-me>Yes, this is me</button><button type="button" data-vf-other>No, someone else</button>${vfPick()}`;
+  // "Or is it one of them?": the people already named in the album, one tap to say who it is.
+  const vfPick = () => { const ps = people.map((p, k) => [p, k]).filter(([p]) => p.name && p.name !== 'Together' && p.st); if (!ps.length) return '';
+    return `<div class="vf-pick"><span>Or is it one of them?</span><div class="vf-pick-row">${ps.map(([p, k]) => `<button type="button" data-vf-is="${k}"><i style="${p.st}"></i><span>${esc(p.name)}</span></button>`).join('')}</div></div>`; };
+  // A guest says this face is someone already in the album: sent to the family to confirm, then it joins that person's photos.
+  async function faceIs(k) {
+    const it = list[idx], j = vfJ, p = people[k], ask = $('#vf-ask'); if (j == null || !p) return;
+    try { const m = await arcMeta(), f = m.faces[j];
+      const data = { name: p.name, ids: [it.id], face: [it.id, f[1], f[2], f[3], f[4]] }, key = localStorage.getItem('pv-sort-key');
+      // The family owner (has the private key on this phone) adds it straight away; guests send it for the family to confirm.
+      const r = await fetch(EDGE + (key ? '/name/owner' : '/name') + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(key ? { key, add: data } : data) }).then(r => r.json()).catch(() => ({}));
+      if (!r.ok && key) { const g = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()); if (!g.ok) throw new Error(g.error); ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`; return; }
+      if (!r.ok) throw new Error(r.error);
+      if (vPick && foundSet) { const i = it.i, same = (p.key || 'p:' + p.name) === mbKey;
+        if (same && !foundSet.has(i)) { foundSet.add(i); mbSave([i], [i]); mbDirty = true; } else if (!same) mbSave([i], []);
+        $(`#maybe-row .mb[data-mb="${i}"]`)?.remove(); mbAll = mbAll.filter(x => x !== i); maybeSet = maybeSet.filter(x => x !== i); if (!mbAll.length) $('#maybe').hidden = true; syncMaybe(); const vp = $('#v-pick'); if (vp) vp.hidden = true; }
+      const chip = $('.vf.on'); if (chip) { chip.classList.remove('new', 'on'); chip.dataset.vp = k; chip.querySelector('span').textContent = p.name; }
+      if (key) { if (!p.items.includes(it.i)) p.items.push(it.i); ask.innerHTML = `<b>Done. This photo is now in ${esc(p.name)}'s photos.</b>`; return; }
+      ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`;
+    } catch (er) { ask.innerHTML = `<b>${esc(er.message || 'Could not save. Check your internet.')}</b>`; }
+  }
+  async function faceFind(other) {
+    const it = list[idx], j = vfJ, ask = $('#vf-ask'); if (j == null) return;
+    ask.innerHTML = '<b>Finding photos…</b>';
+    try {
+      const [m, D] = await Promise.all([arcMeta(), arcPrints()]);
+      const q = new Float32Array(512); for (let k = 0; k < 512; k++) q[k] = D.P[j * 512 + k] / D.norm[j];
+      const { hit, maybe } = arcMatch(D, [q]); hit.add(it.i);
+      const f = m.faces[j], st = faceStyle(it, f);
+      close();
+      nameCtx = { ids: [...hit].slice(0, 800).map(i => items[i].id), face: [it.id, f[1], f[2], f[3], f[4]], ...(other ? { other: 1 } : {}) };
+      foundSet = hit; foundFace = st; $$('.person').forEach(x => x.classList.remove('on'));
+      showSet(hit, 'me', st, other ? 'Family' : 'You');
+      showMaybe(maybe.slice(0, 200).map(x => x[1]), other ? 'Are these them too?' : '');
+    } catch (e) { console.error(e); ask.innerHTML = '<b>Could not load. Check your internet.</b>'; }
+  }
+  $('#v-faces')?.addEventListener('click', e => {
+    const c = e.target.closest('[data-vf]');
+    if (c) { if (c.dataset.vp) { const k = c.dataset.vp; close(); return $(`[data-person="${k}"]`)?.click(); } vfJ = +c.dataset.vf; $$('.vf').forEach(x => x.classList.toggle('on', x === c)); const ask = $('#vf-ask'); ask.innerHTML = vfAskHTML(); ask.hidden = false; return; }
+    const vi = e.target.closest('[data-vf-is]'); if (vi) return faceIs(+vi.dataset.vfIs);
+    if (e.target.closest('[data-vf-me]')) return faceFind(false);
+    if (e.target.closest('[data-vf-other]')) return faceFind(true);
+  });
+  // Opened from "Are these you too?": a button to say yes/no for this photo.
+  let vPick = false;
+  const syncPick = () => { const b = $('#v-pick'); if (!b) return; b.hidden = !vPick; if (!vPick) return; const on = !!foundSet?.has(list[idx].i); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? 'Added ✓' : 'Yes, add it'; };
   function open(it, from) {
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
-    V.hidden = false; lock(); stage.innerHTML = ''; show(false); $('[data-v-close]').focus({ preventScroll: true });
+    vPick = !!(from && from.pick); V.hidden = false; V.classList.remove('ui-on'); if (vPick) V.classList.add('ui-on'); lock(); stage.innerHTML = ''; show(false);
+    if (matchMedia('(hover:none)').matches && !localStorage.getItem('pv-tap-tip')) { localStorage.setItem('pv-tap-tip', '1'); setTimeout(() => toast('Tap the photo to see faces and options'), 900); } $('[data-v-close]').focus({ preventScroll: true });
   }
-  function close() { if (V.hidden) return; V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
+  let mbDirty = false;
+  function close() { if (V.hidden) return; if (mbDirty) { mbDirty = false; setTimeout(() => showSet(foundSet, 'me', foundFace, foundWho || undefined), 0); } V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
   function play() {
     // Slideshow shows different moments: photos of the same pose (taken within 20 s, same number of people) count once, the clearest one.
     const distinct = l => { const out = []; let last = null; for (const it of l) { const t = it.t ? Date.parse(it.t) : 0; if (last && t && last.t0 && Math.abs(t - last.t0) < 20000 && Math.abs((it.fc || 0) - (last.it.fc || 0)) <= 1) { if ((it.q || 0) > (last.it.q || 0)) { out[out.length - 1] = it; last.it = it; } continue; } out.push(it); last = { it, t0: t }; } return out; };
@@ -406,7 +537,7 @@
   let dlSet = [], dlLabel = '', dlLink = '';
   const dstep = s => D.querySelectorAll('[data-dstep]').forEach(el => el.hidden = el.dataset.dstep !== s);
   function openDl(set, label, link, fromMail) {
-    if (!fromMail && set.filter(i => i.k === 'p').length <= 3) return saveFew(set.filter(i => i.k === 'p'));
+    if (!fromMail && set.filter(i => i.k === 'p').length <= 1) return saveFew(set.filter(i => i.k === 'p'));
     dlSet = set.filter(i => i.k === 'p'); dlLabel = label; dlLink = link;
     const n = dlSet.length, mb = Math.round(dlSet.reduce((s, i) => s + (i.b || 4.5e6), 0) / 1e6);
     $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
@@ -428,7 +559,7 @@
 
   async function zipNow() {
     if (mock) { toast('Downloads start working once the real photos are in'); return; }
-    const name = `Pulkit-Varsha-${dlLabel.replace(/\W+/g, '-')}.zip`.replace(/-+/g, '-');
+    const name = `${(G.couple || 'Album').replace(/\W+/g, '-')}-${dlLabel.replace(/\W+/g, '-')}.zip`.replace(/-+/g, '-');
     const files = dlSet.map(it => ({ url: dlUrl(it), name: fileName(it) }));
     dstep('busy'); $('#dl-progress').textContent = 'Starting…'; $('#dl-bar').style.width = '2%';
     const sw = swReady && await swReady;
@@ -459,7 +590,7 @@
     if (mock) { note.className = 'form-note'; note.textContent = 'Email links start working once the real photos are in.'; return; }
     btn.disabled = true; btn.querySelector('span').textContent = 'Sending…';
     try {
-      const r = await fetch(`${EDGE}/mail`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel }) });
+      const r = await fetch(`${EDGE}/mail${Q}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel, ok: !!$('#dl-ok')?.checked }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.error || 'Could not send. Please try again.');
       $('#done-title').textContent = 'Check your email'; $('#done-text').textContent = `We sent the download link to ${to}. It can take a minute to arrive.`; dstep('done');
@@ -478,8 +609,27 @@
   // ---------- Selfie search ----------
   const sheet = $('#sheet');
   const step = s => sheet.querySelectorAll('.step').forEach(el => el.hidden = el.dataset.step !== s);
-  const openSheet = () => { step('ask'); sheet.hidden = false; lock(); };
-  const closeSheet = () => { if (sheet.hidden) return; sheet.hidden = true; unlock(); };
+  // The selfie button opens the front camera right here (no extra tap); gallery stays one tap away.
+  let camS = null;
+  const camStop = () => { camS?.getTracks().forEach(t => t.stop()); camS = null; };
+  async function camStart() {
+    if (!navigator.mediaDevices?.getUserMedia) return step('ask');
+    step('cam');
+    try { camS = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+      if (sheet.hidden) return camStop(); const v = $('#cam-v'); v.srcObject = camS; await v.play().catch(() => {}); }
+    catch { camStop(); step('ask'); }
+  }
+  function camShot() {
+    const v = $('#cam-v'); if (!camS || !v.videoWidth) return;
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+    camStop(); c.toBlob(b => b && search(b), 'image/jpeg', .92);
+  }
+  // Start loading the face models while the guest takes the selfie, so the check feels quick.
+  let warmP = null;
+  const warm = () => arcOn && !mock && (warmP ||= (async () => { if (!window.Arc) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = SH + 'arc.js?v=2'; sc.onload = ok; sc.onerror = no; document.head.append(sc); }); await Promise.all([Arc.load(f => warmF = f), arcPrints()]); })().catch(e => { warmP = null; throw e; }));
+  let warmF = 0;
+  const openSheet = () => { sheet.hidden = false; lock(); warm()?.catch?.(() => {}); camStart(); };
+  const closeSheet = () => { camStop(); if (sheet.hidden) return; sheet.hidden = true; unlock(); };
   const note = (t, p) => { $('#scan-note').textContent = t; if (p != null) $('#scan-bar').style.width = p + '%'; };
   let api = null;
   async function faceApi() {
@@ -493,7 +643,7 @@
   const decode = b64 => { const b = atob(b64), a = new Float32Array(b.length); for (let i = 0; i < b.length; i++) a[i] = ((b.charCodeAt(i) << 24) >> 24) / 400; return a; };
   const none = (t, x) => { $('#none-title').textContent = t; $('#none-text').textContent = x; step('none'); };
   async function search(file) {
-    const url = URL.createObjectURL(file);
+    camStop(); const url = URL.createObjectURL(file);
     $('#selfie').src = url; step('scan'); note('Getting ready…', 8);
     const faceStyle = `background-image:url('${url}');background-size:cover;background-position:center 35%`;
     if (mock) {
@@ -531,64 +681,104 @@
   }
 
   // ---------- Selfie search with ArcFace prints (same model as the photo index) ----------
-  let arcData = null, maybeSet = [], foundSet = null, foundFace = '';
-  const SURE = .42, MAYBE = .30;
+  let arcData = null, maybeSet = [], foundSet = null, foundFace = '', foundWho = '', mbKey = 'me', mbAll = [], mbTitle = '';
+  // Maybe-row answers are remembered on this phone: a photo once answered is never asked again, and "yes" photos come back next time.
+  const MBK = 'pv-mb' + (SLUG ? ':' + SLUG : ''), MB_PAGE = 12;
+  const mbLoad = () => { try { const m = JSON.parse(localStorage.getItem(MBK)); if (m && m.seen) return m; } catch {} return { seen: [], yes: {} }; };
+  const mbSave = (shown, picked) => { const m = mbLoad(), s = new Set(m.seen); shown.forEach(i => s.add(items[i].id)); m.seen = [...s].slice(-4000); const y = new Set(m.yes[mbKey] || []); picked.forEach(i => y.add(items[i].id)); m.yes[mbKey] = [...y]; try { localStorage.setItem(MBK, JSON.stringify(m)); } catch {} };
+  const mbYes = key => { const ids = new Set(mbLoad().yes[key] || []); return items.filter(it => ids.has(it.id) && !it.hide).map(it => it.i); };
+  const SURE = .42;
   async function arcPrints() {
     if (arcData) return arcData;
-    const [meta, bin] = await Promise.all([fetch('arc.json', { cache: 'no-cache' }).then(r => r.json()), fetch('arc.bin', { cache: 'no-cache' }).then(r => r.arrayBuffer())]);
+    const [meta, bin] = await Promise.all([arcMeta(), fetch('arc.bin', { cache: 'no-cache' }).then(r => r.arrayBuffer())]);
     const P = new Int8Array(bin), n = meta.faces.length, norm = new Float32Array(n), pos = new Map(items.map(it => [it.id, it.i]));
     for (let j = 0; j < n; j++) { let m = 0; for (let k = 0; k < 512; k++) { const v = P[j * 512 + k]; m += v * v; } norm[j] = Math.sqrt(m) || 1; }
-    return arcData = { P, norm, n, item: Int32Array.from(meta.faces, f => pos.get(meta.ids[f[0]]) ?? -1) };
+    return arcData = { meta, P, norm, n, item: Int32Array.from(meta.faces, f => pos.get(meta.ids[f[0]]) ?? -1) };
+  }
+  // Score every face against one person's prints (selfie, or a face in a photo): sure photos + maybe photos.
+  function arcMatch(D, prints) {
+    // 1) score every face against the selfie
+    const sc = new Float32Array(D.n);
+    for (let j = 0; j < D.n; j++) {
+      let s = -1; for (const q of prints) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * q[k]; s = Math.max(s, d / D.norm[j]); }
+      sc[j] = s;
+    }
+    // 2) the surest matches form this person's average face; scoring against it finds the photos one selfie misses
+    //    (side angles, other light) and drops look-alikes. Offline check: clear gap between ~0.45 and ~0.55 for both Pulkit and Varsha.
+    let seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= .5) seeds.push(j);
+    if (seeds.length < 3) { seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= SURE) seeds.push(j); }
+    let cs = null;
+    if (seeds.length >= 3) {
+      const c = new Float32Array(512); for (const j of seeds) for (let k = 0, o = j * 512; k < 512; k++) c[k] += D.P[o + k] / D.norm[j];
+      let m = 0; for (let k = 0; k < 512; k++) m += c[k] * c[k]; m = Math.sqrt(m) || 1;
+      cs = new Float32Array(D.n); for (let j = 0; j < D.n; j++) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * c[k]; cs[j] = d / m / D.norm[j]; }
+    }
+    const best = new Map(), sure = new Set();
+    for (let j = 0; j < D.n; j++) {
+      const i = D.item[j]; if (i < 0 || items[i].hide) continue;
+      const ok = cs ? (cs[j] >= .55 || (sc[j] >= SURE && cs[j] >= .45)) : sc[j] >= SURE;
+      const v = cs ? Math.max(cs[j], sc[j]) : sc[j];
+      if (ok) sure.add(i);
+      if (v > (best.get(i) ?? -1)) { best.set(i, v); mbW.set(`me:${items[i].id}`, D.meta.faces[j][3]); }
+    }
+    const hit = new Set(sure), maybe = [];
+    // A guest checked by the owner (photos/review/): if the selfie is that guest, use the checked list.
+    for (const g of guests) if (g.seeds.filter(j => sc[j] >= .5).length >= 2) { g.no.forEach(i => { hit.delete(i); best.delete(i); }); g.yes.forEach(i => { if (!items[i].hide) hit.add(i); }); }
+    best.forEach((v, i) => { if (!hit.has(i) && v >= MB_MIN) maybe.push([v, i]); });
+    maybe.sort((a, b) => b[0] - a[0]); maybe.length = Math.min(maybe.length, MB_MAX);
+    return { sc, hit, maybe, cs };
   }
   async function arcSearch(faceStyle) {
     try {
-      if (!window.Arc) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'arc.js?v=1'; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
-      note('Getting ready…', 6);
-      const [, D] = await Promise.all([Arc.load(f => note('Getting ready…', 6 + Math.round(f * 54))), arcPrints()]);
+      note('Getting ready…', 6 + Math.round(warmF * 54));
+      const tk = setInterval(() => note('Getting ready…', 6 + Math.round(warmF * 54)), 200);
+      try { await warm(); } finally { clearInterval(tk); }
+      const D = await arcPrints();
       note('Reading your face…', 64);
       const im = $('#selfie'); await im.decode();
       const me = await Arc.selfie(im);
       if (!me) return none("We couldn't see a face", 'Try again in good light, looking straight at the camera.');
       note(`Checking ${items.length} photos…`, 82);
-      // 1) score every face against the selfie
-      const sc = new Float32Array(D.n);
-      for (let j = 0; j < D.n; j++) {
-        let s = -1; for (const q of me.prints) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * q[k]; s = Math.max(s, d / D.norm[j]); }
-        sc[j] = s;
-      }
-      // 2) the surest matches form this person's average face; scoring against it finds the photos one selfie misses
-      //    (side angles, other light) and drops look-alikes. Offline check: clear gap between ~0.45 and ~0.55 for both Pulkit and Varsha.
-      let seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= .5) seeds.push(j);
-      if (seeds.length < 3) { seeds = []; for (let j = 0; j < D.n; j++) if (sc[j] >= SURE) seeds.push(j); }
-      let cs = null;
-      if (seeds.length >= 3) {
-        const c = new Float32Array(512); for (const j of seeds) for (let k = 0, o = j * 512; k < 512; k++) c[k] += D.P[o + k] / D.norm[j];
-        let m = 0; for (let k = 0; k < 512; k++) m += c[k] * c[k]; m = Math.sqrt(m) || 1;
-        cs = new Float32Array(D.n); for (let j = 0; j < D.n; j++) { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * c[k]; cs[j] = d / m / D.norm[j]; }
-      }
-      const best = new Map(), sure = new Set();
-      for (let j = 0; j < D.n; j++) {
-        const i = D.item[j]; if (i < 0 || items[i].hide) continue;
-        const ok = cs ? (cs[j] >= .55 || (sc[j] >= SURE && cs[j] >= .45)) : sc[j] >= SURE;
-        const v = cs ? Math.max(cs[j], sc[j]) : sc[j];
-        if (ok) sure.add(i);
-        if (v > (best.get(i) ?? -1)) best.set(i, v);
-      }
-      const hit = new Set(sure), maybe = [];
-      best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .42 : MAYBE)) maybe.push([v, i]); });
+      const { sc, hit, maybe, cs } = arcMatch(D, me.prints);
       note('Done', 100);
-      maybe.sort((a, b) => b[0] - a[0]);
       if (!hit.size && !maybe.length) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
-      closeSheet(); foundSet = hit; foundFace = faceStyle;
-      if (hit.size) showSet(hit, 'me', faceStyle);
-      showMaybe(maybe.slice(0, 80).map(x => x[1]));
+      closeSheet(); foundFace = faceStyle; foundWho = '';
+      // Already a known person (People row)? Use the family-checked list, not a fresh guess.
+      let who = null, bo = .6;
+      if (hit.size >= 5) people.forEach(pp => { if (!pp.items || pp.items.length < 5 || pp.name === 'Together') return; const S = new Set(pp.items); let o = 0; hit.forEach(i => { if (S.has(i)) o++; }); o /= Math.min(hit.size, pp.items.length); if (o >= bo) { bo = o; who = pp; } });
+      mbKey = who ? (who.key || 'p:' + who.name) : 'me';
+      foundSet = new Set([...(who ? who.items : hit), ...mbYes(mbKey)]);
+      if (who) { nameCtx = null; showSet(foundSet, 'me', faceStyle); return showMaybe(who.maybe || []); }
+      // For "Add your name": the matched guest face if there is one, else this selfie's photos and best face.
+      { const g = guestKeys.find(g => g.seeds.filter(j => sc[j] >= .5).length >= 2); let bj = 0; for (let j = 1; j < D.n; j++) if (sc[j] > sc[bj]) bj = j;
+        const f = D.meta.faces[bj]; nameCtx = g ? (sort[`pn:${g.key}`] ? null : { key: g.key }) : { ids: [...hit].slice(0, 800).map(i => items[i].id), face: [D.meta.ids[f[0]], f[1], f[2], f[3], f[4]] }; }
+      if (foundSet.size) showSet(foundSet, 'me', faceStyle);
+      showMaybe(maybe.map(x => x[1]));
     } catch (e) { console.error(e); none('Something went wrong', 'Check your internet and try again.'); }
   }
-  function showMaybe(list) {
-    maybeSet = list; const box = $('#maybe'); if (!box) return;
-    if (!list.length) { box.hidden = true; return; }
-    $('#maybe-row').innerHTML = list.map(i => `<button type="button" class="mb" data-mb="${i}" aria-pressed="false"><img src="${img(items[i].id, 320)}" alt="" loading="lazy"><i><svg><use href="#i-check"/></svg></i></button>`).join('');
-    $('#maybe-n').textContent = list.length; box.hidden = false; syncMaybe();
+  let mbTok = 0;
+  async function showMaybe(list, title) {
+    const box = $('#maybe'); if (!box) return;
+    const seen = new Set(mbLoad().seen), have = foundSet || new Set();
+    mbAll = list.filter(i => !have.has(i) && !items[i].hide && !seen.has(items[i].id)); mbTitle = title || 'Are these you too?'; maybeSet = [];
+    // Drop photos whose every face already belongs to someone else (e.g. a solo photo of Rishi is never "Is this Pulkit?").
+    const tok = ++mbTok, m = await arcMeta().catch(() => null); if (tok !== mbTok) return;
+    if (m) { const claim = new Map(); people.forEach(pp => { if (!pp.name || pp.name === 'Together' || !pp.items || (pp.key || 'p:' + pp.name) === mbKey) return; pp.items.forEach(i => claim.set(i, (claim.get(i) || 0) + 1)); });
+      mbAll = mbAll.filter(i => { const c = claim.get(i) || 0; return !c || c < (m.byImg.get(items[i].id) || []).length; });
+      const wk = mbKey.startsWith('p:') ? 'me' : mbKey;
+      mbAll = mbAll.filter(i => { const w = mbW.get(`${wk}:${items[i].id}`) ?? mbW.get(`me:${items[i].id}`); if (w == null) return true; const mx = Math.max(...(m.byImg.get(items[i].id) || []).map(j => m.faces[j][3])); return w >= mx * .4; }); }
+    if (!mbAll.length) { box.hidden = true; return; }
+    $('#maybe-row').innerHTML = ''; mbMore(); box.classList.add('mini'); box.hidden = false;
+  }
+  // Best guesses first, a few at a time, with a clear count.
+  function mbMore() {
+    const add = mbAll.slice(maybeSet.length, maybeSet.length + MB_PAGE); maybeSet = maybeSet.concat(add);
+    $('#maybe-row').insertAdjacentHTML('beforeend', add.map(i => `<button type="button" class="mb" data-mb="${i}" aria-pressed="false"><img src="${img(items[i].id, 640)}" alt="" loading="lazy"><i><svg><use href="#i-check"/></svg></i><span class="mb-z" data-mbz="${i}" role="button" aria-label="See full photo">⤢</span></button>`).join(''));
+    const left = mbAll.length - maybeSet.length, t = $('#maybe .maybe-t b');
+    if (t) t.textContent = mbTitle;
+    $('#maybe-n').textContent = mbAll.length > MB_PAGE ? `${maybeSet.length} of ${mbAll.length}` : String(mbAll.length);
+    const op = $('#maybe-open'); if (op) op.textContent = `See ${mbAll.length}`; const mo = $('#maybe-more'); if (mo) { mo.hidden = !left; mo.textContent = `${Math.min(left, MB_PAGE)} more`; }
+    syncMaybe();
   }
   const syncMaybe = () => { const n = $$('#maybe-row .mb[aria-pressed="true"]').length; $('#maybe-add').disabled = !n; $('#maybe-add span').textContent = n ? `Add ${n}` : 'Add'; };
 
@@ -598,7 +788,7 @@
   const zEl = () => stage.querySelector('.v-slide:not(.out) .pic');
   function zApply(anim) {
     const el = zEl(); if (!el) return; Z.el = el;
-    const r = el.getBoundingClientRect(), w = r.width / Z.z, h = r.height / Z.z, mx = Math.max(0, (w * Z.z - w) / 2), my = Math.max(0, (h * Z.z - h) / 2);
+    const w = el.offsetWidth, h = el.offsetHeight, mx = Math.max(0, (w * Z.z - w) / 2), my = Math.max(0, (h * Z.z - h) / 2);
     Z.x = Math.max(-mx, Math.min(mx, Z.x)); Z.y = Math.max(-my, Math.min(my, Z.y));
     el.style.transition = anim ? 'transform .3s cubic-bezier(.2,.7,.2,1)' : 'none';
     el.style.transform = Z.z > 1 ? `translate(${Z.x}px,${Z.y}px) scale(${Z.z})` : '';
@@ -611,6 +801,18 @@
     const r = el.getBoundingClientRect(), k = 2.5;
     Z.z = k; Z.x = (r.left + r.width / 2 - cx) * (k - 1); Z.y = (r.top + r.height / 2 - cy) * (k - 1); zApply(true);
   }
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'name-f') return; e.preventDefault();
+    const box = $('#mine-name'), name = $('#name-in').value.trim().replace(/\s+/g, ' '), ctx = nameCtx && nameCtx.ids && foundSet ? { ...nameCtx, ids: [...foundSet].slice(0, 800).map(i => items[i].id) } : nameCtx;  // includes the maybe photos they added
+    if (!ctx || name.length < 2) return $('#name-in').focus();
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const r = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ...ctx }) }).then(r => r.json());
+      if (!r.ok) throw new Error(r.error);
+      localStorage.setItem('pv-named:' + (ctx.key || 'me'), '1');
+      box.innerHTML = `<p class="mine-name-done">Thank you. <b>${esc(name)}</b> will show here once the family approves it.</p>`;
+    } catch (er) { btn.disabled = false; btn.textContent = 'Save'; box.querySelector('.mine-name-n').textContent = er.message || 'Could not save. Check your internet.'; }
+  });
   const picked = new Set();
   let pseudo = false;
   let saveFew = () => {};
@@ -637,22 +839,28 @@
   // ---------- Wire up ----------
   function wire() {
     document.addEventListener('click', e => {
+      const mz = e.target.closest('[data-mbz]'); if (mz) { const L = maybeSet.map(i => items[i]); L.pick = 1; return open(items[+mz.dataset.mbz], L); }
       const mb = e.target.closest('[data-mb]'); if (mb) { mb.setAttribute('aria-pressed', mb.getAttribute('aria-pressed') !== 'true'); return syncMaybe(); }
-      if (e.target.closest('#maybe-no')) { $('#maybe').hidden = true; return; }
-      if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []); $$('#maybe-row .mb[aria-pressed="true"]').forEach(b => set.add(+b.dataset.mb)); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace); }
+      if (e.target.closest('#maybe-more')) return mbMore();
+      if (e.target.closest('#maybe-x')) { $('#maybe').hidden = true; return; }
+      if ($('#maybe.mini') && e.target.closest('.maybe-in')) { $('#maybe').classList.remove('mini'); return; }
+      if (e.target.closest('#maybe-no')) { mbSave(maybeSet, []); $('#maybe').hidden = true; return; }
+      if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []), pk = $$('#maybe-row .mb[aria-pressed="true"]').map(b => +b.dataset.mb); pk.forEach(i => set.add(i)); mbSave(maybeSet, pk); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace, foundWho || undefined); }
       if (e.target.closest('[data-sel-go]')) return selOn ? selEnd() : selStart();
       if (e.target.closest('#sel-x')) return selEnd();
-      if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return set.length <= 3 ? saveFew(set) : openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
+      if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return set.length <= 1 ? saveFew(set) : openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
       if (selOn) { const st = e.target.closest('.tile'); if (st) { e.preventDefault(); if (pressed) { pressed = false; return; } return selToggle(+st.dataset.i); } }
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
-      const t = e.target.closest('.tile'); if (t) return open(items[+t.dataset.i]);
-      const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = bursts((filtered || items).filter(i => i.occ === o && i.k === 'p')); if (src.length) { open(src[0], src); play(); } return; }
-      const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
+      const t = e.target.closest('.tile'); if (t && t.classList.contains('stack')) return unstack(t);
+      if (t) return open(items[+t.dataset.i]);
+      const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
+      const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl((filtered || items).filter(i => i.occ === o), o.name + ' photos', linkFor('occ', o.id)); }
       const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
-      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; return showSet(new Set(pp.items), 'me', p.querySelector('.ring').getAttribute('style'), pp.name || 'Family'); }
+      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; nameCtx = pp.key && !pp.name ? { key: pp.key, other: 1 } : null; mbKey = pp.key || 'p:' + (pp.name || p.dataset.person); foundSet = new Set([...pp.items, ...mbYes(mbKey)]); foundFace = p.querySelector('.ring').getAttribute('style'); foundWho = pp.name || 'Family'; showSet(foundSet, 'me', foundFace, foundWho); return showMaybe(pp.maybe || [], pp.name ? `Is this ${pp.name} too?` : ''); }
+      if (e.target.closest('[data-name-open]')) { const box = $('#mine-name'); box.innerHTML = `<form class="mine-name-f" id="name-f"><input id="name-in" maxlength="30" autocomplete="name" placeholder="${nameCtx?.other ? 'Their name' : 'Your name'}" aria-label="Name"><button class="btn small wine" type="submit">Save</button></form><p class="mine-name-n">The family checks names before they show.</p>`; $('#name-in').focus(); return; }
       if (e.target.closest('[data-mine-close]')) { clearFound(); return $('#find').scrollIntoView({ behavior: 'smooth' }); }
       if (e.target.closest('[data-mine-dl]')) return $('#found-dl').click();
       if (e.target.closest('[data-mine-play]')) { const ps = filtered.filter(i => i.k === 'p'); if (ps.length) { open(ps[0], ps); play(); } return; }
@@ -669,7 +877,8 @@
     $('#found-dl').onclick = () => openDl(filtered, viewLabel, linkFor('ids', filtered.filter(i => i.k === 'p').map(i => i.id).join('.')));
     $('#fav-pill').onclick = () => showSet(favSet(), 'favs');
     sheet.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
-    sheet.querySelector('[data-retry]').onclick = () => step('ask');
+    sheet.querySelector('[data-retry]').onclick = () => camStart();
+    $('#cam-shot').onclick = camShot;
     sheet.querySelectorAll('[data-pick]').forEach(inp => inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) search(f); });
     D.querySelectorAll('[data-dl-close]').forEach(b => b.onclick = closeDl);
     $('#dl-now').onclick = zipNow;
@@ -685,17 +894,29 @@
     const fsSync = () => { const on = !!fsEl() || pseudo || (innerHeight >= screen.height - 2 && matchMedia('(hover:hover)').matches); V.classList.toggle('is-full', on); $('#v-full span').textContent = on ? 'Exit full screen' : 'Full screen'; };
     addEventListener('resize', fsSync); document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
     $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
+    $('#v-pick').onclick = () => { const i = list[idx].i; if (!foundSet || foundSet.has(i)) return; foundSet.add(i); mbSave([i], [i]); mbDirty = true;
+      $(`#maybe-row .mb[data-mb="${i}"]`)?.remove(); mbAll = mbAll.filter(x => x !== i); maybeSet = maybeSet.filter(x => x !== i);
+      $('#maybe-n').textContent = mbAll.length > MB_PAGE ? `${maybeSet.length} of ${mbAll.length}` : String(mbAll.length); if (!mbAll.length) $('#maybe').hidden = true; syncMaybe(); syncPick(); };
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
     // 1-3 photos: save them as photos (share sheet on phones, plain files on computers), no zip.
+    // After a download: a calm thank-you sheet with a small "made by" card (once per visit).
+    const thanks = n => {
+      if (sessionStorage.getItem('hv-ty')) return; sessionStorage.setItem('hv-ty', '1');
+      const d = document.createElement('div'); d.className = 'ty'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Photos saved');
+      d.innerHTML = `<div class="ty-s"><div class="ty-ok"><svg viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg></div><h3>${n > 1 ? n + ' photos saved' : 'Photo saved'}</h3><p>${n > 1 ? 'They are' : 'It is'} on your phone now. Enjoy the memories.</p><a class="ty-by" href="https://developers.haritt.com/album/" target="_blank" rel="noopener"><img src="../art/flame-mark.png" alt=""><span><b>Made by Haritt Developers</b>We build simple tools like this for businesses too.</span><em>See how</em></a><button type="button" class="ty-x">Done</button></div>`;
+      document.body.append(d); lock(); requestAnimationFrame(() => d.classList.add('on'));
+      const bye = () => { d.classList.remove('on'); unlock(); setTimeout(() => d.remove(), 400); };
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('.ty-x')) bye(); });
+    };
     saveFew = async set => {
       const btn = $('#sel-dl'); btn.disabled = true;
       try {
         const files = [];
         for (const it of set) { toast(set.length > 1 ? `Preparing ${files.length + 1} of ${set.length}…` : 'Preparing your photo…'); files.push(await branded(it)); }
-        if (matchMedia('(hover:none)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); selEnd(); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+        if (matchMedia('(hover:none)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); selEnd(); thanks(files.length); return; } catch (e) { if (e?.name === 'AbortError') return; } }
         for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); await new Promise(r => setTimeout(r, 350)); }
-        toast(files.length > 1 ? `${files.length} photos saved to your Downloads` : 'Saved to your Downloads'); selEnd();
+        toast(files.length > 1 ? `${files.length} photos saved to your Downloads` : 'Saved to your Downloads'); selEnd(); thanks(files.length);
       } catch { toast('Could not download. Please try again.'); }
       finally { btn.disabled = !picked.size; }
     };
@@ -704,7 +925,7 @@
       if (it.ph) { e.preventDefault(); return toast('Downloads start working once the real photos are in'); }
       if (it.k === 'v') return;
       e.preventDefault();
-      try { const f = await branded(it); const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); toast('Saved to your Downloads'); }
+      try { const f = await branded(it); const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); toast('Saved to your Downloads'); setTimeout(() => thanks(1), 1200); }
       catch { location.href = dlUrl(it); }
     };
     $('#v-share').onclick = async () => {
@@ -722,11 +943,11 @@
     let pinch = null, pan = null, lastTap = 0, tapT = 0;
     const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     stage.addEventListener('touchstart', e => {
-      if (e.touches.length === 2 && zEl()) { e.preventDefault(); stop(); pinch = { d: dist(e.touches), z: Z.z, x: Z.x, y: Z.y, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2, cy: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; pan = null; }
+      if (e.touches.length === 2 && zEl()) { e.preventDefault(); stop(); { const r = zEl().getBoundingClientRect(), mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2, rx = r.left + r.width / 2, ry = r.top + r.height / 2; pinch = { d: dist(e.touches), z: Z.z, cx: rx - Z.x, cy: ry - Z.y, px: (mx - rx) / Z.z, py: (my - ry) / Z.z }; } pan = null; }
       else if (e.touches.length === 1 && Z.z > 1) pan = { x: e.touches[0].clientX - Z.x, y: e.touches[0].clientY - Z.y, sx: e.touches[0].clientX, sy: e.touches[0].clientY };
     }, { passive: false });
     stage.addEventListener('touchmove', e => {
-      if (pinch && e.touches.length === 2) { e.preventDefault(); const r = zEl().getBoundingClientRect(); Z.z = Math.max(1, Math.min(4, pinch.z * dist(e.touches) / pinch.d)); const f = Z.z / pinch.z; Z.x = pinch.x * f; Z.y = pinch.y * f; zApply(); }
+      if (pinch && e.touches.length === 2) { e.preventDefault(); const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2; Z.z = Math.max(1, Math.min(4, pinch.z * dist(e.touches) / pinch.d)); Z.x = mx - pinch.cx - Z.z * pinch.px; Z.y = my - pinch.cy - Z.z * pinch.py; zApply(); }
       else if (pan && e.touches.length === 1) { e.preventDefault(); Z.x = e.touches[0].clientX - pan.x; Z.y = e.touches[0].clientY - pan.y; zApply(); }
     }, { passive: false });
     stage.addEventListener('touchend', e => {
@@ -753,7 +974,7 @@
       snap(); drag = null;
       if (false) {}
       else if (dy > 90) close();
-      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else { clearTimeout(tapT); tapT = setTimeout(() => { if (Z.z === 1) V.classList.toggle('chrome-off'); }, 300); } }
+      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else { clearTimeout(tapT); tapT = setTimeout(() => { if (Z.z !== 1) return; if (V.classList.contains('chrome-off')) V.classList.remove('chrome-off'); else V.classList.toggle('ui-on'); }, 300); } }
     });
     stage.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches && e.target === stage && Z.z === 1) close(); });
 

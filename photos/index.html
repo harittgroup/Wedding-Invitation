@@ -11,7 +11,7 @@
 <meta property="og:description" content="Every photo from Haldi to Sangeet. Find yours with one selfie.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pulkitvarsha.haritt.com/">
-<meta property="og:image" content="https://pulkitvarsha.haritt.com/story/og.jpg?v=4">
+<meta property="og:image" content="https://pulkitvarsha.haritt.com/story/og.jpg?v=12">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -20,10 +20,10 @@
 <meta name="theme-color" content="#1a0a0d">
 <link rel="preconnect" href="https://media.haritt.com">
 <link rel="preload" href="../fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="photos.css?v=48">
-<script defer src="data.js?v=48"></script>
-<script defer src="music.js?v=48"></script>
-<script defer src="photos.js?v=48"></script>
+<link rel="stylesheet" href="photos.css?v=64">
+<script defer src="data.js?v=51"></script>
+<script defer src="music.js?v=51"></script>
+<script defer src="photos.js?v=81"></script>
 <script type="speculationrules">{"prerender":[{"source":"list","urls":["../story/"],"eagerness":"moderate"}]}</script>
 <style>@view-transition{navigation:auto}</style>
 </head>
@@ -49,7 +49,7 @@
 
 <div class="loader" aria-hidden="true"><span class="flame"></span></div>
 
-<a class="top-mark" href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span></span></a>
+<a class="top-mark" href="https://developers.haritt.com/album/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span></span></a>
 
 <header class="cover" id="top">
   <nav class="vtabs" aria-label="Pages"><a href="../story/">Invitation</a><a class="on" href="./" aria-current="page">Album</a></nav>
@@ -93,13 +93,14 @@
   <div class="chapters" id="chapters"></div>
 </section>
 
-<nav class="occ-nav" id="occ-nav" aria-label="Jump to a celebration"><div class="occ-in"><div class="occ-track" id="occ-track"></div><a class="nav-mark" href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span class="flame"></span></a></div></nav>
+<nav class="occ-nav" id="occ-nav" aria-label="Jump to a celebration"><div class="occ-in"><div class="occ-track" id="occ-track"></div><a class="nav-mark" href="https://developers.haritt.com/album/" target="_blank" rel="noopener" aria-label="Crafted by Haritt Developers"><span class="flame"></span></a></div></nav>
 
 <div class="maybe" id="maybe" hidden>
   <div class="maybe-in">
-    <p class="maybe-t"><b>Are these you too?</b><span>We are not fully sure about these <span id="maybe-n"></span>. Tap the ones that are you.</span></p>
+    <button class="maybe-x" type="button" id="maybe-x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="btn small wine" type="button" id="maybe-open">See</button><p class="maybe-t"><b>Are these you too?</b><span>We are not fully sure about these <span id="maybe-n"></span>. Tap the right ones.</span></p>
     <div class="maybe-row" id="maybe-row"></div>
-    <div class="maybe-act"><button class="btn small line" type="button" id="maybe-no">None of these</button><button class="btn small wine" type="button" id="maybe-add" disabled><svg><use href="#i-check"/></svg><span>Add</span></button></div>
+    <div class="maybe-act"><button class="btn small line" type="button" id="maybe-more" hidden>More</button><button class="btn small line" type="button" id="maybe-no">None of these</button><button class="btn small wine" type="button" id="maybe-add" disabled><svg><use href="#i-check"/></svg><span>Add</span></button></div>
   </div>
 </div>
 <div class="found" id="found" hidden>
@@ -118,8 +119,8 @@
   <p class="thanks">Thank you for being part of the celebration.</p>
   <p class="names">Pulkit &amp; Varsha</p>
   <div class="credit">
-    <a class="credit-logo" href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener" aria-label="Haritt Developers"><img src="../art/hd-flame-gold.png" alt="" width="20" height="30"></a>
-    <span class="credit-t"><span><span class="credit-by">Crafted by</span> <a class="credit-name" href="https://developers.haritt.com/weddings/" target="_blank" rel="noopener">HARITT DEVELOPERS</a></span><span class="credit-venture">a <a href="https://haritt.com/" target="_blank" rel="noopener">Haritt Group</a> venture</span></span>
+    <a class="credit-logo" href="https://developers.haritt.com/album/" target="_blank" rel="noopener" aria-label="Haritt Developers"><img src="../art/hd-flame-gold.png" alt="" width="20" height="30"></a>
+    <span class="credit-t"><span><span class="credit-by">Crafted by</span> <a class="credit-name" href="https://developers.haritt.com/album/" target="_blank" rel="noopener">HARITT DEVELOPERS</a></span><span class="credit-venture">a <a href="https://haritt.com/" target="_blank" rel="noopener">Haritt Group</a> venture</span></span>
   </div>
 </footer>
 
@@ -133,6 +134,16 @@
       <p>Take a quick selfie. We will look through every photo and show only the ones you are in.</p>
       <div class="sheet-actions">
         <label class="btn wine"><svg><use href="#i-cam"/></svg>Take a selfie<input type="file" accept="image/*" capture="user" data-pick></label>
+        <label class="btn line"><svg><use href="#i-img"/></svg>Choose from gallery<input type="file" accept="image/*" data-pick></label>
+      </div>
+      <p class="privacy"><svg><use href="#i-lock"/></svg>Your selfie never leaves your phone.</p>
+    </div>
+    <div class="step" data-step="cam" hidden>
+      <div class="cam"><video id="cam-v" playsinline muted autoplay></video><i class="cam-oval"></i></div>
+      <h2>Look at the camera</h2>
+      <p>Keep your face inside the circle, in good light.</p>
+      <div class="sheet-actions">
+        <button class="btn wine" type="button" id="cam-shot"><svg><use href="#i-cam"/></svg>Take selfie</button>
         <label class="btn line"><svg><use href="#i-img"/></svg>Choose from gallery<input type="file" accept="image/*" data-pick></label>
       </div>
       <p class="privacy"><svg><use href="#i-lock"/></svg>Your selfie never leaves your phone.</p>
@@ -161,8 +172,10 @@
   <div class="v-stage" id="v-stage"></div>
   <button class="icon-btn v-nav prev" type="button" id="v-prev" aria-label="Previous"><svg><use href="#i-l"/></svg></button>
   <button class="icon-btn v-nav next" type="button" id="v-next" aria-label="Next"><svg><use href="#i-r"/></svg></button>
+  <div class="v-faces" id="v-faces" hidden aria-label="People in this photo"></div>
   <div class="v-bar">
     <a class="v-act" id="v-dl" href="#" target="_blank" rel="noopener"><svg><use href="#i-down"/></svg><span>Download</span></a>
+    <button class="v-act v-pick" type="button" id="v-pick" hidden aria-pressed="false"><svg><use href="#i-check"/></svg><span>Yes, add it</span></button>
     <button class="v-act" type="button" id="v-fav" aria-pressed="false"><svg><use href="#i-heart"/></svg><span>Favourite</span></button>
     <button class="v-act" type="button" id="v-share"><svg><use href="#i-share"/></svg><span>Share</span></button>
     <button class="v-act" type="button" id="v-play"><svg><use href="#i-show"/></svg><span>Slideshow</span></button>
@@ -188,6 +201,7 @@
         <p class="or"><span>or get the link by email</span></p>
         <div class="mail-row"><input type="email" id="dl-email" placeholder="Your email address" autocomplete="email" inputmode="email" required><button class="btn line" type="submit" id="dl-send"><svg><use href="#i-mail"/></svg><span>Send</span></button></div>
         <p class="form-note" id="dl-note">We will email you a link. Tap it and the zip downloads by itself.</p>
+        <label class="mail-ok"><input type="checkbox" id="dl-ok"><span>Also send me ideas for my own family events from Haritt (rarely, unsubscribe any time)</span></label>
       </form>
     </div>
     <div class="step" data-dstep="busy" hidden>

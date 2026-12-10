@@ -6,19 +6,22 @@
   let det = null, rec = null, ready = null;
 
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
-  async function fetchModel(name, onBytes) {
-    const r = await fetch(MODELS + name); const len = +r.headers.get('content-length') || 0;
-    if (!r.body || !len) return new Uint8Array(await r.arrayBuffer());
-    const buf = new Uint8Array(len), rd = r.body.getReader(); let at = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; buf.set(value, at); at += value.length; onBytes?.(value.length); }
+  async function fetchModel(url, onBytes) {
+    const r = await fetch(url); if (!r.ok) throw new Error('fetch ' + r.status + ' ' + url);
+    if (!r.body) { const b = new Uint8Array(await r.arrayBuffer()); onBytes?.(b.length); return b; }
+    const parts = [], rd = r.body.getReader(); let n = 0;   // sizes may be compressed sizes, so collect, then join
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes?.(value.length); }
+    const buf = new Uint8Array(n); let at = 0; for (const p of parts) { buf.set(p, at); at += p.length; }
     return buf;
   }
   function load(onProgress) {
     return ready ||= (async () => {
-      if (!window.ort) await script(ORT + 'ort.min.js');
-      ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-      const total = 2524817 + 13616099; let got = 0; const tick = n => { got += n; onProgress?.(Math.min(1, got / total)); };
-      const [d, r] = await Promise.all([fetchModel('det_500m.onnx', tick), fetchModel('w600k_mbf.onnx', tick)]);
+      // int8-stored weights (4 MB instead of 16 MB, same prints: cosine 0.999 vs the full models); the wasm engine is fetched
+      // with the models so the progress bar moves for every byte, and everything is cached by the browser after the first time.
+      const WASM = 'ort-wasm-simd-threaded.wasm', total = 11246032 + 740347 + 3543537; let got = 0; const tick = n => { got += n; onProgress?.(Math.min(1, got / total)); };
+      const get = (url, n) => fetchModel(url, tick, n);
+      const [, wb, d, r] = await Promise.all([window.ort ? 0 : script(ORT + 'ort.wasm.min.js'), get(ORT + WASM), get(MODELS + 'det_500m.q8.onnx'), get(MODELS + 'w600k_mbf.q8.onnx')]);
+      ort.env.wasm.wasmPaths = ORT; ort.env.wasm.wasmBinary = wb; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
       const opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
       [det, rec] = await Promise.all([ort.InferenceSession.create(d, opt), ort.InferenceSession.create(r, opt)]);
     })();
