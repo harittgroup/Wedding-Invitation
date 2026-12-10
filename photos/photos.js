@@ -301,7 +301,7 @@
   function expand(id) {
     const o = occs.find(o => o.id === id), g = $(`[data-grid="${id}"]`);
     if (!g) return;
-    if (!g.dataset.full) { g.dataset.full = 1; chunked(g, bursts(o.items.filter(i => i.k === 'p')), 40, true); }
+    if (!g.dataset.full) { g.dataset.full = 1; chunked(g, o.items.filter(i => i.k === 'p'), 40); /* every photo on its own: no stacks */ }
     return g;
   }
 
@@ -822,7 +822,7 @@
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
       const t = e.target.closest('.tile'); if (t && t.classList.contains('stack')) return unstack(t);
       if (t) return open(items[+t.dataset.i]);
-      const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = bursts((filtered || items).filter(i => i.occ === o && i.k === 'p')); if (src.length) { open(src[0], src); play(); } return; }
+      const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
       const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
       const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
