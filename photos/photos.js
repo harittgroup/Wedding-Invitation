@@ -24,6 +24,7 @@
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
 
   // ---------- Data ----------
+  document.addEventListener('contextmenu', e => { if (e.target.closest('.tile, .maybe-row')) e.preventDefault(); });
   let guests = [], guestKeys = [], nameCtx = null, rvData = null, arcMetaP = null;
   const arcMeta = () => arcMetaP || (arcMetaP = fetch('arc.json', { cache: 'no-cache' }).then(r => r.json()).then(m => { m.byImg = new Map(); m.faces.forEach((f, j) => { const id = m.ids[f[0]]; if (!m.byImg.has(id)) m.byImg.set(id, []); m.byImg.get(id).push(j); }); return m; }));
   async function load() {

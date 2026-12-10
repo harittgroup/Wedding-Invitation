@@ -760,3 +760,5 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
   .viewer:not(.ui-on) .v-nav{transform:none}
 }
 @media (max-width:520px){.v-bar{gap:0;justify-content:space-between;padding-left:6px;padding-right:6px}.v-act{min-width:0;flex:1;padding:8px 2px;font-size:10.5px;white-space:nowrap}.v-act svg{width:22px;height:22px}}
+/* Long-press selects photos: no phone image menu, no text selection */
+.tile,.tile img,.maybe-row img,.mine img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
