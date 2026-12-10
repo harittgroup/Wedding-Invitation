@@ -69,8 +69,21 @@ a{color:inherit}
 .finale h2{font:500 clamp(40px,6vw,72px)/1 var(--serif);color:var(--wine);margin:10px 0 14px}
 .finale p{color:var(--muted);margin:0 0 28px}
 .btn{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 30px;border-radius:999px;text-decoration:none;font-weight:600;background:linear-gradient(180deg,#f0d48e,#c99c46);color:#2a1408;box-shadow:0 18px 30px -16px #8a5a1a}
-.credit{text-align:center;padding:0 0 40px;font-size:12px;color:var(--muted)}
-.credit a{color:var(--wine);font-weight:600;text-decoration:none}
+.sf{text-align:center;padding:8px 22px 56px;color:var(--muted)}
+.sf a{text-decoration:none}
+.sf-orn{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 26px;max-width:320px}
+.sf-orn span{flex:1;height:1px;background:linear-gradient(90deg,transparent,#b98f3e99)}.sf-orn span:last-child{transform:scaleX(-1)}
+.sf-orn b{width:7px;height:7px;transform:rotate(45deg);border:1px solid var(--gold)}
+.sf-mark{display:inline-block}
+.sf-flame{display:block;width:30px;height:45px;margin:0 auto;-webkit-mask:url(../art/hd-flame-gold.png) center/contain no-repeat;mask:url(../art/hd-flame-gold.png) center/contain no-repeat;background:linear-gradient(115deg,#a07a34 0%,#c9a55a 38%,#fff3cf 50%,#c9a55a 62%,#a07a34 100%) 0 0/300% 100%;animation:sfShine 3.6s ease-in-out infinite}
+@keyframes sfShine{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+.sf-by{margin:14px 0 6px;font:italic 600 17px/1.3 var(--serif);color:#9a7a44}
+.sf-name{display:inline-block;font:600 13px/1 var(--sans);letter-spacing:.32em;color:var(--wine);padding-left:.32em;transition:color .25s}
+.sf-name:hover{color:#4e0f1b}
+.sf-v{margin:8px 0 0;font:italic 600 15px/1 var(--serif);color:#8f7d66}.sf-v a{color:inherit}
+.sf-cta{display:inline-block;margin-top:22px;font:500 13px/1.4 var(--sans);color:var(--ink);text-decoration:underline;text-decoration-color:#b98f3e88;text-underline-offset:5px;transition:color .25s}
+.sf-cta:hover{color:var(--wine);text-decoration-color:var(--wine)}
+@media (prefers-reduced-motion:reduce){.sf-flame{animation:none}}
 @media (max-width:760px){
   .story::before{left:22px}.step{grid-template-columns:1fr;gap:22px;padding-left:40px;margin-bottom:80px}
   .step::before{left:22px;top:12px}.txt,.step:nth-child(even) .txt{text-align:left;order:0}
@@ -109,7 +122,14 @@ a{color:inherit}
   <p>Every photo and video from all the celebrations, in one album.</p>
   <a class="btn" href="../photos/">Open the album</a>
 </section>
-<p class="credit">Crafted by <a href="https://developers.haritt.com/album/" target="_blank" rel="noopener">Haritt Developers</a></p>
+<footer class="sf">
+  <div class="sf-orn" aria-hidden="true"><span></span><b></b><span></span></div>
+  <a class="sf-mark" href="https://developers.haritt.com/album/" target="_blank" rel="noopener" aria-label="Haritt Developers"><i class="sf-flame"></i></a>
+  <p class="sf-by">This invitation, story and album were crafted by</p>
+  <a class="sf-name" href="https://developers.haritt.com/album/" target="_blank" rel="noopener">HARITT DEVELOPERS</a>
+  <p class="sf-v">a <a href="https://developers.haritt.com/album/" target="_blank" rel="noopener">Haritt Group</a> venture</p>
+  <a class="sf-cta" href="https://developers.haritt.com/album/" target="_blank" rel="noopener">Planning a wedding? See how we made this →</a>
+</footer>
 <script src="../photos/data.js"></script>
 <script>
 { const el = document.querySelector('.card3d'), im = new Image(); im.onload = () => { el.style.backgroundImage = `url("${im.src}")`; el.classList.add('in'); }; im.src = el.dataset.bg; }
