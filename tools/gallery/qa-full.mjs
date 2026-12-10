@@ -22,7 +22,8 @@ for (const [tag, opts] of [['d', { viewport: { width: 1440, height: 900 }, devic
     log(`CHECK ${tag}-${n} ${JSON.stringify(c)}`);
   };
   const out = async n => { await check(n); const s = (await p.screenshot({ type: 'jpeg', quality: 72 })).toString('base64'); log(`PIC-BEGIN ${tag}-${n}`); for (let i = 0; i < s.length; i += 8000) log(s.slice(i, i + 8000)); log('PIC-END'); };
-  const step = async (n, f) => { try { await f(); } catch (e) { log(`STEPERR ${tag}-${n} ${e.message.split('\n')[0]}`); } };
+  const ONLY = (process.env.URL || '').includes(':') ? process.env.URL.split(':')[1].split(',') : null;
+  const step = async (n, f) => { if (ONLY && !ONLY.includes(n)) return; try { await f(); } catch (e) { log(`STEPERR ${tag}-${n} ${e.message.split('\n')[0]}`); } await p.keyboard.press('Escape').catch(() => {}); };
 
   // Story
   await step('story', async () => { await p.goto(L + '/', { waitUntil: 'networkidle' }).catch(() => {}); await w(4000); log(`URL ${tag} ${p.url()}`); await out('s1');
@@ -51,7 +52,7 @@ for (const [tag, opts] of [['d', { viewport: { width: 1440, height: 900 }, devic
     for (let k = 0; k < 6 && !(await p.locator('.vf').count()); k++) { await p.locator('#v-next').click({ force: true }).catch(() => {}); await w(2500); } log(`FACES2 ${tag} ${await p.locator('.vf').count()}`); if (await p.locator('.vf').count()) { if (tag === 'm') await p.locator('#v-stage').tap({ position: { x: 190, y: 300 } }).catch(() => {}); await w(700); await p.locator('.vf').first().click({ force: true }); await w(900); await out('v3-face'); }
     await p.locator('#v-next').click({ force: true }).catch(() => {}); await w(2500); await out('v4-next');
     await p.keyboard.press('Escape'); await w(900); });
-  await step('select', async () => { const id = await p.evaluate(() => document.querySelector('.occasion').id);
+  await step('select', async () => { if (ONLY) { await p.goto(L + '/photos/', { waitUntil: 'networkidle' }).catch(() => {}); await w(5000); await p.evaluate(() => document.querySelector('.occasion').scrollIntoView()); await w(2000); } const id = await p.evaluate(() => document.querySelector('.occasion').id);
     await p.evaluate(i => document.querySelector(`#${i} [data-sel-go]`)?.click(), id); await w(800);
     for (let k = 2; k < 7; k++) await p.locator(`#${id} .tile:not(.v):visible`).nth(k).click({ timeout: 5000 }).catch(e => log('SELCLICK ' + e.message.split('\n')[0])); await w(1200); await out('x1-select');
     log(`SEL ${tag} ${await p.evaluate(() => document.querySelector('#sel-n')?.textContent)}`);
