@@ -228,8 +228,10 @@
         </div></section>`;
     }).join(''); $$('#sections [data-lz]').forEach(el => lzIO.observe(el));
 
-    const rank = p => { const n = p.name || ''; return /mom|mummy|mother/i.test(n) ? 0 : /dad|papa|father/i.test(n) ? 1 : /aman/i.test(n) ? 2 : /bhabhi/i.test(n) ? 3 : p.name ? 4 : 5; };
-    const main0 = people.filter(p => p.name && !p.fam), fam = people.filter(p => !p.name || p.fam).sort((a, b) => rank(a) - rank(b) || b.items.length - a.items.length);
+    // Family first (mom, dad, elder brother, bhabhi, bhua ji, then everyone else), friends after, unnamed faces last.
+    const FR = (G.friends || []).map(f => f.toLowerCase()), fr = n => FR.indexOf(n.toLowerCase());
+    const rank = p => { const n = p.name || ''; return !n ? 99 : /mom|mummy|mother/i.test(n) ? 0 : /dad|papa|father/i.test(n) ? 1 : /aman/i.test(n) ? 2 : /bhabhi/i.test(n) ? 3 : /bh?ua/i.test(n) ? 4 : fr(n) >= 0 ? 10 + fr(n) : 5; };
+    const main0 = people.filter(p => p.name && !p.fam), fam = people.filter(p => !p.name || p.fam).sort((a, b) => rank(a) - rank(b) || (rank(a) === 5 ? b.items.length - a.items.length : 0));
     const tg = main0.find(p => p.name === 'Together'), main = tg && main0.length === 3 ? [main0.find(p => p !== tg), tg, main0.filter(p => p !== tg)[1]] : main0;
     $('#people').classList.toggle('few', main.length <= 3);
     const pStyle = p => {
@@ -251,7 +253,7 @@
     $('#people').insertAdjacentHTML('beforeend', [...main0, ...fam].map(p => personHTML(p, people.indexOf(p))).join(''));
     { const fp = $('.fy2-people'); if (fp) fp.style.display = people.length ? '' : 'none'; }
     // Top stack: the couple's family first (groom, bride, groom's mom & dad, elder brother, bhabhi).
-    const stack = $('#fy-stack'); if (stack) { const by = re => people.find(p => p.name && re.test(p.name)), fam6 = [people[0], people[1], by(/mom|mummy|maa\b|mother/i), by(/dad|papa|father/i), by(/aman/i), by(/bhabhi/i)].filter((p, k, a) => p && a.indexOf(p) === k);
+    const stack = $('#fy-stack'); if (stack) { const by = re => people.find(p => p.name && re.test(p.name)), fam6 = [people[0], people[1], by(/mom|mummy|maa\b|mother/i), by(/dad|papa|father/i), by(/aman/i), by(/bhabhi/i), by(/bh?ua/i)].filter((p, k, a) => p && a.indexOf(p) === k);
       stack.innerHTML = fam6.map(p => `<span style="${pStyle(p)}"></span>`).join(''); }
     syncFavPill();
   }

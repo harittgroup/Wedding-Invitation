@@ -5,6 +5,8 @@ window.GALLERY = {
   place: "Bharatpur",
   cover: "1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp",   // Drive file id of the cover photo
   artLive: true,
+  // Friends show after the family in People (Harsh, Dec 10); any new name goes before them.
+  friends: ['Harsh', 'Shiv', 'Yash', 'Rishi', 'Ajay', 'Priyanshu'],
   arcLive: true,
   art: { both: "IMG_1341.JPG", occ: { haldi: ["NTEF6341.jpg", "IMG_0075.JPG"], bhaat: ["IMG_0455.JPG", "BVID5003.jpg"], lagan: ["IMG_0552.JPG", "IMG_0495.JPG"], wedding: ["IMG_1341.JPG", "IMG_1345.JPG"], sangeet: ["IMG_1592.JPG", "IMG_1597.JPG"], anniversary: ["KBXT4132.JPG", "KGUP9874.JPG"] } }, // default banner, card (owner picks on photos/choose override)
   faces: { groom: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 1], bride: ["1XBgJpXNFGHe5D5WhIy176fuQysT2E_Rp", 0] },   // reference photo + face number for the couple
