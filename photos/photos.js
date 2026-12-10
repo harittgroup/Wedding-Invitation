@@ -475,8 +475,12 @@
   function personCent(D, p) {
     const ck = p.name + ':' + p.items.length; if (centC.has(ck)) return centC.get(ck);
     let c = null;
-    if (p.rep && items[p.rep[0]]) { const m = D.meta, rb = p.rep.slice(1, 5), cand = m.byImg.get(items[p.rep[0]].id) || [];
+    { const m = D.meta, rb = p.rep ? p.rep.slice(1, 5) : [0, 0, 0, 0], cand = p.rep && items[p.rep[0]] ? m.byImg.get(items[p.rep[0]].id) || [] : [];
       let rj = -1, bo = .3; cand.forEach(j => { const o = iou(m.faces[j].slice(1, 5), rb); if (o > bo) { bo = o; rj = j; } });
+      // No exact face for their picture (e.g. an older family face): take their surest checked face from the review list.
+      if (rj < 0 && p.key) { const rp = rvData?.people?.find(x => x.key === p.key), S = new Set(p.items.map(i => items[i].id));
+        for (const r of (rp?.rows || []).filter(r => r[2] && r[5] < 1 && S.has(r[0])).sort((a, b) => b[1] - a[1]).slice(0, 10)) {
+          for (const j of m.byImg.get(r[0]) || []) if (iou(m.faces[j].slice(1, 5), r.slice(3, 7)) > .5) { rj = j; break; } if (rj >= 0) break; } }
       if (rj >= 0) { const r = new Float32Array(512); for (let k = 0; k < 512; k++) r[k] = D.P[rj * 512 + k] / D.norm[rj];
         const acc = Float32Array.from(r); let n = 1;
         for (const i of p.items.slice(0, 600)) { let bj = -1, bs = .45; for (const j of m.byImg.get(items[i].id) || []) { const v = cosJ(D, j, r); if (v > bs) { bs = v; bj = j; } }
