@@ -13,6 +13,7 @@ if ((process.env.URL || '').startsWith('demo:')) {
     const out = async n => { const s = (await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64'); console.log('PIC-BEGIN ' + tag + '-' + n); for (let i = 0; i < s.length; i += 8000) console.log(s.slice(i, i + 8000)); console.log('PIC-END'); };
     await p.goto(L + '#p=' + id, { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(7000);
     await out('1-photo');
+    if (tag === 'm') { await p.locator('#v-stage').tap({ position: { x: 190, y: 300 } }).catch(e => console.log('TAPERR ' + e.message)); await p.waitForTimeout(900); await out('1b-tapped'); }
     await p.locator('.vf.new').first().click().catch(e => console.log('NOFACE ' + e.message)); await p.waitForTimeout(800); await out('2-ask');
     await p.locator('[data-vf-me]').click().catch(() => {}); await p.waitForFunction(() => document.querySelector('#mine'), null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(5000);
     await p.evaluate(() => document.querySelector('#mine')?.scrollIntoView()); await p.waitForTimeout(3000); await out('3-photos');
