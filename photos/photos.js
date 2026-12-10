@@ -463,6 +463,34 @@
     box.innerHTML = js.map(j => { const f = m.faces[j], k = faceOwner(it, f.slice(1, 5)), p = people[k];
       return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden>${vfAskHTML()}</div>`;
     box.hidden = false;
+    // Faces with no name yet: compare with every named person's face (all their photos), so naming a face once
+    // names the same face in the other photos too (e.g. a child named in one photo).
+    if (box.querySelector('.vf.new')) { const D = await arcPrints().catch(() => null); if (!D || list[idx] !== it) return;
+      box.querySelectorAll('.vf.new').forEach(b => { const j = +b.dataset.vf, k = guessOwner(D, it, j); if (k < 0) return; const p = people[k];
+        b.classList.remove('new'); b.dataset.vp = k; b.setAttribute('aria-label', p.name); b.querySelector('span').textContent = p.name; }); }
+  }
+  // A named person's face print: their chosen face plus the most similar face in each of their photos.
+  const centC = new Map();
+  const cosJ = (D, j, c) => { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += D.P[o + k] * c[k]; return d / D.norm[j]; };
+  function personCent(D, p) {
+    const ck = p.name + ':' + p.items.length; if (centC.has(ck)) return centC.get(ck);
+    let c = null;
+    if (p.rep && items[p.rep[0]]) { const m = D.meta, rb = p.rep.slice(1, 5), cand = m.byImg.get(items[p.rep[0]].id) || [];
+      let rj = -1, bo = .3; cand.forEach(j => { const o = iou(m.faces[j].slice(1, 5), rb); if (o > bo) { bo = o; rj = j; } });
+      if (rj >= 0) { const r = new Float32Array(512); for (let k = 0; k < 512; k++) r[k] = D.P[rj * 512 + k] / D.norm[rj];
+        const acc = Float32Array.from(r); let n = 1;
+        for (const i of p.items.slice(0, 600)) { let bj = -1, bs = .45; for (const j of m.byImg.get(items[i].id) || []) { const v = cosJ(D, j, r); if (v > bs) { bs = v; bj = j; } }
+          if (bj >= 0 && bj !== rj) { for (let k = 0; k < 512; k++) acc[k] += D.P[bj * 512 + k] / D.norm[bj]; n++; } }
+        let q = 0; for (let k = 0; k < 512; k++) q += acc[k] * acc[k]; q = Math.sqrt(q) || 1; c = acc.map(v => v / q); } }
+    centC.set(ck, c); return c;
+  }
+  function guessOwner(D, it, j) {
+    let best = -1, bs = 0;
+    people.forEach((p, k) => { if (!p.name || p.name === 'Together') return; const c = personCent(D, p); if (!c) return;
+      const v = cosJ(D, j, c), need = p.items.includes(it.i) ? .4 : .52; if (v >= need && v > bs) { bs = v; best = k; } });
+    // A face already named in this photo can't be someone else here too.
+    if (best >= 0 && [...$('#v-faces').querySelectorAll('.vf:not(.new)')].some(b => +b.dataset.vp === best)) return -1;
+    return best;
   }
   let vfJ = null;
   const vfAskHTML = () => `<b>Is this you?</b><button type="button" data-vf-me>Yes, this is me</button><button type="button" data-vf-other>No, someone else</button>${vfPick()}`;
