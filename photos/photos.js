@@ -223,10 +223,11 @@
         </div></section>`;
     }).join('');
 
-    const main0 = people.filter(p => p.name && !p.fam), fam = people.filter(p => !p.name || p.fam);
+    const rank = p => { const n = p.name || ''; return /mom|mummy|mother/i.test(n) ? 0 : /dad|papa|father/i.test(n) ? 1 : /aman/i.test(n) ? 2 : /bhabhi/i.test(n) ? 3 : p.name ? 4 : 5; };
+    const main0 = people.filter(p => p.name && !p.fam), fam = people.filter(p => !p.name || p.fam).sort((a, b) => rank(a) - rank(b) || b.items.length - a.items.length);
     const tg = main0.find(p => p.name === 'Together'), main = tg && main0.length === 3 ? [main0.find(p => p !== tg), tg, main0.filter(p => p !== tg)[1]] : main0;
     $('#people').classList.toggle('few', main.length <= 3);
-    const personHTML = (p, k) => {
+    const pStyle = p => {
       let st = '';
       if (p.art) st = `background-image:url('${artUrl(p.art)}')`;
       else if (p.ph) st = phStyle(p.ph);
@@ -236,10 +237,16 @@
         const left = Math.max(0, Math.min(W - side, cx - side / 2)), top = Math.max(0, Math.min(H - side, cy - side / 2));
         st = `background-image:url('${img(it.id, 1280)}');background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : left / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : top / (H - side) * 100).toFixed(1)}%`;
       }
+      return st;
+    };
+    const personHTML = (p, k) => {
+      const st = pStyle(p);
       return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) + ', ' : ''}${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
     };
     $('#people').insertAdjacentHTML('beforeend', [...main0, ...fam].map(p => personHTML(p, people.indexOf(p))).join(''));
-    const stack = $('#fy-stack'); if (stack) stack.innerHTML = [...fam.slice(0, 4), ...main.filter(p => p.name !== 'Together')].slice(0, 5).map(p => `<span style="${p.art ? `background-image:url('${artUrl(p.art)}')` : ''}"></span>`).join('');
+    // Top stack: the couple's family first (groom, bride, groom's mom & dad, elder brother, bhabhi).
+    const stack = $('#fy-stack'); if (stack) { const by = re => people.find(p => p.name && re.test(p.name)), fam6 = [people[0], people[1], by(/mom|mummy|maa\b|mother/i), by(/dad|papa|father/i), by(/aman/i), by(/bhabhi/i)].filter((p, k, a) => p && a.indexOf(p) === k);
+      stack.innerHTML = fam6.map(p => `<span style="${pStyle(p)}"></span>`).join(''); }
     syncFavPill();
   }
 
