@@ -94,6 +94,7 @@ if ((process.env.URL || '').startsWith('crops:')) {
   await new Promise(ok => process.stdout.write(t, ok)); process.exit(0);
 }
 // fetch:<id>,<id>  → print each photo (w1400 from the edge) as base64 between PIC-BEGIN <id> / PIC-END
+if ((process.env.URL || '').startsWith('get:')) { for (const u of process.env.URL.slice(4).split(',')) { const r = await fetch(u, { headers: { Origin: 'https://pulkitvarsha.haritt.com' } }); console.log('GET ' + u + ' ' + r.status); console.log((await r.text()).slice(0, 60000)); } process.exit(0); }
 if ((process.env.URL || '').startsWith('fetch:')) {
   for (const id of process.env.URL.slice(6).split(',')) {
     const r = await fetch(`https://media.haritt.com/img/${id}/w1400`).catch(() => null);
