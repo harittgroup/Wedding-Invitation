@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>Video player options</title>
+<style>@font-face{font-family:Cormorant;font-weight:500;src:url('../../fonts/cormorant-garamond-latin-500-normal.woff2')}@font-face{font-family:Mont;font-weight:500;src:url('../../fonts/montserrat-latin-500-normal.woff2')}@font-face{font-family:Mont;font-weight:600;src:url('../../fonts/montserrat-latin-600-normal.woff2')}</style>
+<style>
+:root{--gold:#d8b46a;--ink:#140609}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--ink);color:#fff7e6;font-family:Mont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+.top{position:fixed;inset:0 0 auto;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) 18px 12px}
+.top h1{font:500 22px/1 Cormorant,serif}.top h1 small{font:500 12px Mont;color:#d8b46acc;margin-left:8px}
+.x{width:36px;height:36px;border:0;background:none;color:#fff;font-size:22px}
+.tag{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;font:600 11px Mont;letter-spacing:.12em;text-transform:uppercase;background:#d8b46a;color:#2a0d14;padding:6px 12px;border-radius:99px}
+.stage{position:fixed;inset:64px 0 70px;display:grid;place-items:center}
+video{max-width:100%;max-height:100%;display:block}
+.wrap{position:relative;max-width:100%;max-height:100%}
+button{font:inherit;cursor:pointer}
+svg{width:22px;height:22px;fill:currentColor}
+/* A: clean bar (Google Photos style) */
+.A .bar{position:fixed;left:14px;right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:#1d0a0fcc;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:opacity .3s}
+.A .pp{width:40px;height:40px;border-radius:50%;border:0;background:var(--gold);color:#2a0d14;display:grid;place-items:center;flex:none}
+.A .t{font:500 12px Mont;color:#fff7e6cc;font-variant-numeric:tabular-nums;flex:none}
+.rng{flex:1;height:22px;display:flex;align-items:center;position:relative}
+.rng i{position:absolute;left:0;right:0;height:3px;border-radius:3px;background:#ffffff33}
+.rng b{position:absolute;left:0;height:3px;border-radius:3px;background:var(--gold)}
+.rng u{position:absolute;width:14px;height:14px;border-radius:50%;background:#fff7e6;margin-left:-7px;box-shadow:0 1px 4px #0008}
+.mute{border:0;background:none;color:#fff7e6;flex:none;display:grid;place-items:center}
+.hide .bar,.hide .big{opacity:0;pointer-events:none}
+/* B: story (Instagram style) */
+.B .stage{inset:0}
+.B video{width:100vw;height:100vh;object-fit:cover}
+.B .top{background:linear-gradient(#0009,#0000)}
+.B .line{position:fixed;left:14px;right:14px;top:max(62px,calc(env(safe-area-inset-top) + 50px));height:3px;border-radius:3px;background:#ffffff40;z-index:6}
+.B .line b{display:block;height:100%;border-radius:3px;background:#fff7e6}
+.B .mute{position:fixed;right:16px;bottom:max(56px,calc(env(safe-area-inset-bottom) + 46px));width:42px;height:42px;border-radius:50%;background:#0006;z-index:6}
+.B .flash{position:fixed;left:50%;top:50%;width:76px;height:76px;margin:-38px;border-radius:50%;background:#0007;display:grid;place-items:center;opacity:0;transition:opacity .4s;z-index:6}
+.B .flash.on{opacity:1}.B .flash svg{width:34px;height:34px}
+.B .hint{position:fixed;left:0;right:0;bottom:max(100px,calc(env(safe-area-inset-bottom) + 90px));text-align:center;font:500 12px Mont;color:#fff7e6b3;z-index:6}
+/* C: cinema (big play + bottom strip) */
+.C .big{position:fixed;left:50%;top:50%;width:84px;height:84px;margin:-42px;border-radius:50%;border:1.5px solid #d8b46a99;background:#1d0a0fb3;color:var(--gold);display:grid;place-items:center;z-index:6;transition:opacity .3s}
+.C .big svg{width:34px;height:34px}
+.C .bar{position:fixed;left:0;right:0;bottom:max(48px,calc(env(safe-area-inset-bottom) + 38px));padding:18px 18px 8px;display:flex;align-items:center;gap:12px;background:linear-gradient(#0000,#000a);transition:opacity .3s}
+.C .t{font:500 12px Mont;color:#fff7e6cc;font-variant-numeric:tabular-nums}
+</style></head>
+<body>
+<div class="top"><h1>Sangeet<small>12 of 79</small></h1><button class="x" aria-label="Close">✕</button></div>
+<div class="stage"><div class="wrap"><video id="v" playsinline muted loop preload="auto"></video></div></div>
+<div id="ui"></div>
+<div class="tag" id="tag"></div>
+<script>
+const P = '<path d="M8 5v14l11-7z"/>', Pz = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>', S = '<path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4z"/>';
+const o = (new URLSearchParams(location.search).get('o') || 'a').toUpperCase(), v = document.getElementById('v'), ui = document.getElementById('ui');
+document.body.className = o; document.getElementById('tag').textContent = { A: 'Option A · Clean bar', B: 'Option B · Story', C: 'Option C · Cinema' }[o];
+const fmt = s => (s = Math.max(0, s | 0), (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'));
+const rng = '<div class="rng"><i></i><b></b><u></u></div>';
+ui.innerHTML = o === 'A' ? `<div class="bar"><button class="pp"><svg viewBox="0 0 24 24">${Pz}</svg></button><span class="t" id="c">0:00</span>${rng}<span class="t" id="d">0:00</span><button class="mute"><svg viewBox="0 0 24 24">${S}</svg></button></div>`
+  : o === 'B' ? `<div class="line"><b id="lb"></b></div><button class="mute"><svg viewBox="0 0 24 24">${S}</svg></button><div class="flash" id="fl"><svg viewBox="0 0 24 24">${Pz}</svg></div><p class="hint">Tap to pause · swipe for next</p>`
+  : `<button class="big" id="big"><svg viewBox="0 0 24 24">${P}</svg></button><div class="bar"><span class="t" id="c">0:00</span>${rng}<span class="t" id="d">0:00</span><button class="mute"><svg viewBox="0 0 24 24">${S}</svg></button></div>`;
+const tick = () => { const demo = !v.duration; const p = demo ? .18 : v.currentTime / v.duration;
+  document.querySelectorAll('.rng b').forEach(b => b.style.width = p * 100 + '%'); document.querySelectorAll('.rng u').forEach(u => u.style.left = p * 100 + '%');
+  const lb = document.getElementById('lb'); if (lb) lb.style.width = p * 100 + '%';
+  const c = document.getElementById('c'), d = document.getElementById('d'); if (c) c.textContent = demo ? '0:19' : fmt(v.currentTime); if (d) d.textContent = demo ? '1:45' : fmt(v.duration); requestAnimationFrame(tick); };
+tick();
+fetch('https://video.haritt.com/v/index.json').then(r => r.json()).then(j => { const id = new URLSearchParams(location.search).get('id') || j.ids[3] || j.ids[0];
+  v.poster = `https://media.haritt.com/img/${id}/w1280`; v.src = `https://video.haritt.com/v/${id}.mp4`; v.currentTime = 0; v.play().catch(() => {});
+  if (o === 'C') { v.addEventListener('loadeddata', () => { v.pause(); v.currentTime = 4; }, { once: true }); }
+  else v.addEventListener('loadeddata', () => { v.currentTime = 4; }, { once: true });
+});
+</script>
+</body></html>

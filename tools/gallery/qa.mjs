@@ -105,6 +105,7 @@ if ((process.env.URL || '').startsWith('fetch:')) {
 }
 const root = path.resolve('../..'), T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.onnx': 'application/octet-stream', '.bin': 'application/octet-stream' };
 const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(8765);
+if ((process.env.URL || '') === 'player2') { await import('./qa-player2.mjs'); }
 if ((process.env.URL || '') === 'player') { await import('./qa-player.mjs'); }
 if ((process.env.URL || '').startsWith('speed')) { await import('./qa-speed.mjs'); }
 const b = await chromium.launch(), out = [];

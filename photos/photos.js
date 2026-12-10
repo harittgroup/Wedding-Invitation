@@ -411,8 +411,8 @@
   function slideHTML(it) {
     if (it.ph) return `<span class="ph" style="${phStyle(it.ph)};--r:${it.r}"></span>`;
     if (it.k === 'v') return vidSet.has(it.id)
-      ? `<video src="${VID}/v/${it.id}.mp4" poster="${img(it.id, 1280)}" style="--r:${it.r}" controls playsinline autoplay preload="metadata"></video>`
-      : `<iframe src="https://drive.google.com/file/d/${it.id}/preview" style="--r:${it.r}" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`;
+      ? `<div class="vbox" style="--r:${it.r}"><video src="${VID}/v/${it.id}.mp4" poster="${img(it.id, 1280)}" playsinline autoplay preload="metadata"></video><div class="vbar"><button type="button" class="vpp" data-vpp aria-label="Play or pause"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><span class="vt">0:00</span><div class="vrng" data-vrng><i></i><b></b><u></u></div><span class="vd">0:00</span><button type="button" class="vmu" data-vmu aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2A4.5 4.5 0 0014 8v8a4.5 4.5 0 002.5-4z"/></svg></button></div></div>`
+      : `<div class="vbox drive" style="--r:${it.r}"><iframe src="https://drive.google.com/file/d/${it.id}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe><i class="vblock" aria-hidden="true"></i></div>`;
     // Small copy shows at once (already cached from the grid), the sharp one fades in over it when ready.
     return `<div class="pic" style="--r:${it.r}"><img class="lo" src="${img(it.id, 640)}" alt=""><img class="hi" src="${big(it.id)}" alt="Photo from ${esc(it.occ.name)}" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 1920)}'}"></div>`;
   }
@@ -628,7 +628,7 @@
   }
   // Start loading the face models while the guest takes the selfie, so the check feels quick.
   let warmP = null;
-  const warm = () => arcOn && !mock && (warmP ||= (async () => { if (!window.Arc) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = SH + 'arc.js?v=2'; sc.onload = ok; sc.onerror = no; document.head.append(sc); }); await Promise.all([Arc.load(f => warmF = f), arcPrints()]); })().catch(e => { warmP = null; throw e; }));
+  const warm = () => arcOn && !mock && (warmP ||= (async () => { if (!window.Arc) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = SH + 'arc.js?v=3'; sc.onload = ok; sc.onerror = no; document.head.append(sc); }); await Promise.all([Arc.load(f => warmF = f), arcPrints()]); })().catch(e => { warmP = null; throw e; }));
   let warmF = 0;
   // On a good connection, get the face check ready quietly once the album has loaded, so a selfie later takes seconds.
   const autoWarm = (n = 0) => { const c = navigator.connection; if (c && (c.saveData || !/4g/.test(c.effectiveType || '4g'))) return; if (!arcOn) return n < 3 && setTimeout(() => autoWarm(n + 1), 4000); warm()?.catch?.(() => {}); };
@@ -963,6 +963,23 @@
       if (now - lastTap < 300) { clearTimeout(tapT); lastTap = 0; zToggle(t.clientX, t.clientY); }
       else lastTap = now;
     });
+    // Our own video bar (Option A): gold play/pause, time, seek line, sound; hides while playing, tap the video to show it.
+    const vT = s => (s = Math.max(0, s | 0), (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'));
+    const vSync = v => { const box = v.closest('.vbox'); if (!box) return; const p = v.duration ? v.currentTime / v.duration : 0;
+      box.querySelector('.vrng b').style.width = box.querySelector('.vrng u').style.left = p * 100 + '%';
+      box.querySelector('.vt').textContent = vT(v.currentTime); box.querySelector('.vd').textContent = vT(v.duration || 0);
+      box.querySelector('.vpp path').setAttribute('d', v.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z');
+      box.querySelector('.vmu').classList.toggle('off', v.muted); };
+    let vHideT = null; const vShow = box => { box.classList.remove('vquiet'); clearTimeout(vHideT); const v = box.querySelector('video'); vHideT = setTimeout(() => { if (!v.paused) box.classList.add('vquiet'); }, 2500); };
+    ['timeupdate', 'play', 'pause', 'loadedmetadata', 'volumechange'].forEach(t => stage.addEventListener(t, e => { if (e.target.tagName === 'VIDEO') { vSync(e.target); if (t === 'pause') vShow(e.target.closest('.vbox')); if (t === 'play') vShow(e.target.closest('.vbox')); } }, true));
+    const vSeek = (rng, x) => { const r = rng.getBoundingClientRect(), v = rng.closest('.vbox').querySelector('video'); if (v.duration) v.currentTime = Math.min(1, Math.max(0, (x - r.left) / r.width)) * v.duration; vShow(rng.closest('.vbox')); };
+    ['touchstart', 'touchmove', 'touchend'].forEach(t => stage.addEventListener(t, e => { const bar = e.target.closest('.vbar'); if (!bar) return; e.stopPropagation(); const rng = e.target.closest('[data-vrng]'); if (rng && t !== 'touchend') { e.preventDefault(); vSeek(rng, e.touches[0].clientX); } }, { capture: true, passive: false }));
+    stage.addEventListener('mousedown', e => { const rng = e.target.closest('[data-vrng]'); if (!rng) return; e.preventDefault(); vSeek(rng, e.clientX); const mv = ev => vSeek(rng, ev.clientX), up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); });
+    stage.addEventListener('click', e => { const box = e.target.closest('.vbox:not(.drive)'); if (!box) return; const v = box.querySelector('video');
+      if (e.target.closest('[data-vpp]')) { v.paused ? v.play() : v.pause(); }
+      else if (e.target.closest('[data-vmu]')) { v.muted = !v.muted; }
+      else if (!e.target.closest('.vbar')) { if (box.classList.contains('vquiet')) return vShow(box); v.paused ? v.play() : v.pause(); }
+      vShow(box); e.stopPropagation(); }, true);
     stage.addEventListener('dblclick', e => { if (matchMedia('(hover:hover)').matches) { e.preventDefault(); zToggle(e.clientX, e.clientY); } });
     stage.addEventListener('mousemove', e => { if (Z.z > 1 && matchMedia('(hover:hover)').matches) { const r = Z.el.parentElement.getBoundingClientRect(); Z.x = (r.left + r.width / 2 - e.clientX) * (Z.z - 1) * .9; Z.y = (r.top + r.height / 2 - e.clientY) * (Z.z - 1) * .9; zApply(); } });
     stage.addEventListener('touchstart', e => { if (e.touches.length > 1 || Z.z > 1) { sx = null; return; } sx = e.touches[0].clientX; sy0 = e.touches[0].clientY; drag = stage.querySelector('.v-slide:not(.out)'); }, { passive: true });

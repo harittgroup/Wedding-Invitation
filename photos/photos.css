@@ -23,7 +23,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 body:not(.loading) .loader{opacity:0;visibility:hidden}
 .flame,.top-mark span{display:block;-webkit-mask:url(../art/hd-flame-gold.png) center/contain no-repeat;mask:url(../art/hd-flame-gold.png) center/contain no-repeat;background:linear-gradient(115deg,#a07a34 0%,#c9a55a 38%,#fff3cf 50%,#c9a55a 62%,#a07a34 100%) 0 0/300% 100%;animation:shine 3.2s ease-in-out infinite}
 .flame{width:40px;height:60px}
-.top-mark{position:fixed;top:max(18px,env(safe-area-inset-top));right:20px;z-index:30;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#1a0a0d55;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .4s}
+.top-mark{position:absolute;top:max(18px,env(safe-area-inset-top));right:20px;z-index:30;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#1a0a0d55;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .4s}
 .top-mark span{width:16px;height:24px;animation-duration:5s}
 .top-mark.light{opacity:0;pointer-events:none}
 .top-mark{transition:opacity .4s}
@@ -207,7 +207,7 @@ main{padding-bottom:20px}
 .v-slide{position:absolute;inset:0 76px;display:grid;place-items:center;transition:opacity .7s ease}
 .v-slide.out{opacity:0}
 .v-slide img{position:absolute;inset:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:2px;box-shadow:0 30px 60px -20px #000}
-.v-slide iframe,.v-slide video{width:min(100%,calc((100vh - 170px) * var(--r)));aspect-ratio:var(--r);max-height:100%;border:0;border-radius:4px;background:#000}
+.v-slide iframe,.v-slide video,.v-slide .vbox{width:min(100%,calc((100vh - 170px) * var(--r)));aspect-ratio:var(--r);max-height:100%;border:0;border-radius:4px;background:#000}
 .v-slide .ph{width:min(100%,calc((100vh - 170px) * var(--r)));aspect-ratio:var(--r);border-radius:2px}
 .v-spin{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:2px solid #e2c47c33;border-top-color:var(--gold-l);animation:spin 1s linear infinite;z-index:-1}
 .v-nav{position:absolute;top:50%;transform:translateY(-50%);width:54px;height:54px;background:#ffffff12;z-index:2}
@@ -260,7 +260,7 @@ main{padding-bottom:20px}
   .sheet{width:100%;border-radius:22px 22px 0 0;padding:38px 24px calc(28px + env(safe-area-inset-bottom));animation-name:up}
   .sheet::before{inset:8px 8px 0;border-bottom:0;border-radius:16px 16px 0 0}
   .v-slide{inset:0}
-  .v-slide iframe,.v-slide video,.v-slide .ph{width:min(100%,calc((100vh - 190px) * var(--r)))}
+  .v-slide iframe,.v-slide video,.v-slide .vbox,.v-slide .ph{width:min(100%,calc((100vh - 190px) * var(--r)))}
   .v-nav{display:none}
   .v-act{min-width:80px}
 }
@@ -803,3 +803,19 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 .cam{position:relative;width:min(240px,62vw);aspect-ratio:3/4;margin:0 auto 14px;border-radius:22px;overflow:hidden;background:#2a0d14;box-shadow:0 0 0 6px var(--paper),0 0 0 7.5px var(--gold)}
 .cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
 .cam-oval{position:absolute;inset:14% 16% 18%;border-radius:50%;box-shadow:0 0 0 2px #fff9,0 0 0 999px #0000004d;pointer-events:none}
+
+/* video player (Option A: clean bar) */
+.v-slide .vbox{position:relative;aspect-ratio:var(--r);max-height:100%;border-radius:4px;overflow:hidden;background:#000}
+.v-slide .vbox video,.v-slide .vbox iframe{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:contain;border-radius:0}
+.vblock{position:absolute;top:0;right:0;width:72px;height:72px;z-index:2}
+.vbar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:16px;background:#1d0a0fcc;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity .3s;z-index:2}
+.vquiet .vbar{opacity:0;pointer-events:none}
+.vpp{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:var(--gold-l);color:#2a0d14;display:grid;place-items:center;cursor:pointer}
+.vpp svg,.vmu svg{width:20px;height:20px;fill:currentColor}
+.vt,.vd{flex:none;font:500 12px var(--sans);color:#fff7e6cc;font-variant-numeric:tabular-nums}
+.vrng{flex:1;height:28px;position:relative;cursor:pointer;touch-action:none}
+.vrng i,.vrng b{position:absolute;left:0;top:50%;height:3px;margin-top:-1.5px;border-radius:3px}
+.vrng i{right:0;background:#ffffff33}.vrng b{background:var(--gold-l)}
+.vrng u{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff7e6;box-shadow:0 1px 4px #0008}
+.vmu{flex:none;width:34px;height:34px;border:0;background:none;color:#fff7e6;display:grid;place-items:center;cursor:pointer}
+.vmu.off{opacity:.5}
