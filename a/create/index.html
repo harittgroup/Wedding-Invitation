@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Haritt Albums · Create an album</title>
+<link rel="icon" href="../art/flame-mark.png">
+<style>
+@font-face{font-family:Cormorant;src:url(../fonts/cormorant-garamond-latin-500-normal.woff2)}
+:root{--wine:#7a1a2c;--gold:#b98f3e;--ivory:#f8f1e3;--card:#fffcf6;--ink:#2b1a14;--line:#e6d6b4;--muted:#7d6553;--ok:#2f7a3d;--err:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ivory);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:28px 18px 80px}
+.brand{display:flex;align-items:center;gap:10px;font:700 11px/1 system-ui,sans-serif;letter-spacing:.28em;color:#a37f36}
+.brand img{width:16px;height:24px}
+h1{font:500 40px/1.05 Cormorant,Georgia,serif;color:var(--wine);margin:18px 0 6px}
+.sub{color:var(--muted);margin:0 0 26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+label{display:block;font-weight:600;font-size:13.5px;margin:0 0 6px}
+.f{margin-bottom:18px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:5px}
+input[type=text],input[type=url]{width:100%;font:inherit;padding:12px 13px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus{outline:2px solid #c9a14e66;border-color:var(--gold)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:600 13.5px system-ui,sans-serif;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.slug{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.slug span{padding:12px 0 12px 13px;color:var(--muted);white-space:nowrap}
+.slug input{border:0!important;outline:0!important;padding-left:2px!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 15px system-ui,sans-serif;padding:13px 22px;border-radius:99px;border:0;cursor:pointer;text-decoration:none}
+.btn.gold{background:linear-gradient(180deg,#e9cc86,#c49a48);color:#3a0f19}
+.btn.line{background:#fff;border:1px solid var(--line);color:var(--ink);font-size:13.5px;padding:9px 14px}
+.btn:disabled{opacity:.6;cursor:default}
+.note{font-size:13.5px;margin-top:12px;min-height:20px}.note.err{color:var(--err)}.note.ok{color:var(--ok)}
+h2{font:500 28px/1.1 Cormorant,Georgia,serif;color:var(--wine);margin:40px 0 14px}
+.al{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:12px}
+.al-h{display:flex;gap:12px;align-items:center}
+.al-h b{font:500 22px/1.15 Cormorant,Georgia,serif;color:var(--ink)}
+.al-u{font-size:13px;color:var(--muted);word-break:break-all}
+.pill{margin-left:auto;flex:none;font:700 11px/1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border-radius:99px;background:#f3e7cc;color:#8a6420}
+.pill.ready{background:#e3f1e5;color:var(--ok)}.pill.failed{background:#f9e1df;color:var(--err)}
+.al-m{font-size:13.5px;color:var(--muted);margin:6px 0 10px}
+.bar{height:4px;border-radius:4px;background:#efe2c6;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;width:40%;background:var(--gold);animation:run 1.6s ease-in-out infinite}
+@keyframes run{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%;opacity:.5}}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.secs{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.sec{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.sec input{padding:9px 11px!important}
+.lock{text-align:center;padding:60px 10px}
+.lock h2{margin:0 0 8px}
+.empty{color:var(--muted);font-size:14px}
+@media (max-width:560px){.row{grid-template-columns:1fr}h1{font-size:34px}.sec{grid-template-columns:1fr;gap:4px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><img src="../art/hd-flame-gold.png" alt="">HARITT ALBUMS</div>
+  <main id="main">
+    <h1>Create an album</h1>
+    <p class="sub">Paste the Google Drive folder. Photos are sorted by day, faces are found, and the album goes live on its own.</p>
+    <form class="card" id="f" autocomplete="off">
+      <div class="f">
+        <label for="drive">Google Drive folder link</label>
+        <input type="url" id="drive" placeholder="https://drive.google.com/drive/folders/..." required>
+        <div class="hint">In Drive: Share → General access → Anyone with the link.</div>
+      </div>
+      <div class="f">
+        <label>What is it?</label>
+        <div class="chips" id="type">
+          <button type="button" data-v="wedding" aria-pressed="true">Wedding</button>
+          <button type="button" data-v="engagement" aria-pressed="false">Engagement</button>
+          <button type="button" data-v="birthday" aria-pressed="false">Birthday</button>
+          <button type="button" data-v="anniversary" aria-pressed="false">Anniversary</button>
+          <button type="button" data-v="event" aria-pressed="false">Event</button>
+          <button type="button" data-v="trip" aria-pressed="false">Trip</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="f">
+          <label for="names" id="names-l">Names</label>
+          <input type="text" id="names" placeholder="Neha & Rohan" maxlength="60" required>
+          <div class="hint" id="names-h">Groom first, then bride. Shown big on the album.</div>
+        </div>
+        <div class="f">
+          <label for="title">Title <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+          <input type="text" id="title" placeholder="Neha & Rohan's Wedding" maxlength="60">
+        </div>
+      </div>
+      <div class="row">
+        <div class="f">
+          <label for="date">Date <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+          <input type="text" id="date" placeholder="Taken from the photos" maxlength="40">
+        </div>
+        <div class="f">
+          <label for="slug">Album link</label>
+          <div class="slug"><span>albums.haritt.com/</span><input type="text" id="slug" placeholder="neha-rohan" maxlength="30" required></div>
+        </div>
+      </div>
+      <button class="btn gold" id="go" type="submit">Create album</button>
+      <div class="note" id="note" role="status"></div>
+    </form>
+    <h2>Your albums</h2>
+    <div id="list"><p class="empty">Loading…</p></div>
+  </main>
+</div>
+<script>
+(() => {
+  const EDGE = 'https://media.haritt.com', ALB = 'https://albums.haritt.com', $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const hk = (location.hash.match(/k=([\w-]+)/) || [])[1];
+  if (hk) { localStorage.setItem('pv-sort-key', hk); history.replaceState(null, '', location.pathname); }
+  const KEY = localStorage.getItem('pv-sort-key');
+  if (!KEY) { $('#main').innerHTML = `<div class="lock"><h2>Open this page from your owner link</h2><p class="sub">One tap unlocks it on this phone or computer.</p><a class="btn gold" href="https://pulkitvarsha.haritt.com/photos/review/#go=albums">Unlock</a></div>`; return; }
+  const api = (op, body) => fetch(`${EDGE}/album/${op}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, ...body }) }).then(r => r.json()).catch(() => ({ ok: false, error: 'No internet. Please try again.' }));
+  let type = 'wedding', slugTouched = false;
+  const HINT = { wedding: ['Names', 'Groom first, then bride. Shown big on the album.', 'Neha & Rohan'], engagement: ['Names', 'Boy first, then girl. Shown big on the album.', 'Neha & Rohan'], birthday: ['Name', 'Whose birthday? Shown big on the album.', "Aarav's 1st Birthday"], anniversary: ['Names', 'Shown big on the album.', 'Sharma Family'], event: ['Name of the event', 'Shown big on the album.', 'Annual Day 2026'], trip: ['Name of the trip', 'Shown big on the album.', 'Goa 2026'] };
+  $('#type').onclick = e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.v; [...$('#type').children].forEach(x => x.setAttribute('aria-pressed', String(x === b))); const [l, h, ph] = HINT[type]; $('#names-l').textContent = l; $('#names-h').textContent = h; $('#names').placeholder = ph; };
+  const toSlug = s => s.toLowerCase().replace(/&/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+  $('#names').oninput = () => { if (!slugTouched) $('#slug').value = toSlug($('#names').value); };
+  $('#slug').oninput = () => { slugTouched = true; $('#slug').value = toSlug($('#slug').value); };
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); const note = $('#note'), go = $('#go');
+    go.disabled = true; go.textContent = 'Creating…'; note.className = 'note'; note.textContent = '';
+    const r = await api('new', { drive: $('#drive').value, type, names: $('#names').value, title: $('#title').value, date: $('#date').value, slug: $('#slug').value });
+    go.disabled = false; go.textContent = 'Create album';
+    if (!r.ok) { note.className = 'note err'; note.textContent = r.error || 'Could not create the album.'; return; }
+    note.className = 'note ok'; note.textContent = 'Album queued. It usually starts within 15 minutes; big folders take a few hours.';
+    $('#f').reset(); slugTouched = false; load();
+  };
+  const ST = { queued: 'Waiting', building: 'Building', ready: 'Live', failed: 'Problem' };
+  let timer = null, open = new Set();
+  async function load() {
+    const r = await api('list', {});
+    if (!r.ok) { $('#list').innerHTML = `<p class="empty">${esc(r.error || 'Could not load.')}</p>`; return; }
+    $('#list').innerHTML = r.albums.length ? r.albums.map(a => { const url = `${ALB}/${a.slug}/`, live = a.st === 'ready' || a.n > 0;
+      return `<div class="al" data-s="${esc(a.slug)}"><div class="al-h"><b>${esc(a.title)}</b><span class="pill ${a.st}">${ST[a.st] || a.st}</span></div>
+      <div class="al-u">${esc(url.replace('https://', ''))}</div>
+      ${a.st === 'queued' || a.st === 'building' ? '<div class="bar"><i></i></div>' : ''}
+      <div class="al-m">${esc(a.msg || '')}${a.n ? ` · ${a.n} photos and videos` : ''}</div>
+      <div class="acts">${live ? `<a class="btn line" href="${url}" target="_blank" rel="noopener">Open album</a><button class="btn line" data-copy="${url}">Copy link</button><a class="btn line" href="${url}review/" target="_blank" rel="noopener">Name faces</a><button class="btn line" data-secs>Rename sections</button>` : ''}<button class="btn line" data-again>Add new photos</button></div>
+      ${open.has(a.slug) ? '<div class="secs" data-secbox><p class="empty">Loading…</p></div>' : ''}</div>`; }).join('') : '<p class="empty">No albums yet.</p>';
+    open.forEach(s => secs(s));
+    clearTimeout(timer); if (r.albums.some(a => a.st === 'queued' || a.st === 'building')) timer = setTimeout(load, 20000);
+  }
+  async function secs(slug) {
+    const box = document.querySelector(`[data-s="${slug}"] [data-secbox]`); if (!box) return;
+    try {
+      const w = {}; new Function('window', await (await fetch(`${ALB}/${slug}/data.js?t=${Date.now()}`)).text())(w);
+      const sort = await fetch(`${EDGE}/sort?a=${slug}`, { cache: 'no-cache' }).then(r => r.json()).catch(() => ({}));
+      const occ = w.GALLERY.occasions || [];
+      box.innerHTML = occ.length ? occ.map(o => `<div class="sec"><span>${esc(o.from.slice(0, 10).split('-').reverse().slice(0, 2).join('/'))} ${esc(o.from.slice(11, 16))}</span><input type="text" maxlength="40" data-o="${o.id}" value="${esc(sort['on:' + o.id] || o.name)}" placeholder="${esc(o.name)}"></div>`).join('') + '<button class="btn line" data-savesec>Save names</button> <span class="note" data-secnote></span>' : '<p class="empty">Sections appear once the photos are read.</p>';
+    } catch { box.innerHTML = '<p class="empty">Could not load the sections.</p>'; }
+  }
+  $('#list').onclick = async e => {
+    const al = e.target.closest('[data-s]'); if (!al) return; const slug = al.dataset.s;
+    if (e.target.closest('[data-copy]')) { navigator.clipboard?.writeText(e.target.dataset.copy); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy link', 1500); }
+    if (e.target.closest('[data-again]')) { e.target.disabled = true; const r = await api('again', { slug }); if (r.ok) load(); else e.target.disabled = false; }
+    if (e.target.closest('[data-secs]')) { open.has(slug) ? open.delete(slug) : open.add(slug); load(); }
+    if (e.target.closest('[data-savesec]')) {
+      const set = {}; al.querySelectorAll('[data-o]').forEach(i => set['on:' + i.dataset.o] = i.value.trim() === i.placeholder ? '' : i.value.trim());
+      const n = al.querySelector('[data-secnote]'); n.textContent = 'Saving…';
+      const r = await fetch(`${EDGE}/sort?a=${slug}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, set }) }).then(r => r.json()).catch(() => ({}));
+      n.className = 'note ' + (r.ok ? 'ok' : 'err'); n.textContent = r.ok ? 'Saved. The album shows the new names now.' : (r.error || 'Could not save.');
+    }
+  };
+  load();
+})();
+</script>
+</body>
+</html>

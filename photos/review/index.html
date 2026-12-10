@@ -59,12 +59,14 @@ dialog::backdrop{background:#120609e6}
 <dialog id="big"><img alt=""></dialog>
 <script>
 (async () => {
-  const EDGE = 'https://media.haritt.com', $ = s => document.querySelector(s);
+  const EDGE = 'https://media.haritt.com', $ = s => document.querySelector(s), Q = window.ALBUM_SLUG ? '?a=' + window.ALBUM_SLUG : '';
   const hk = (location.hash.match(/k=([\w-]+)/) || [])[1];
   if (hk) { localStorage.setItem('pv-sort-key', hk); history.replaceState(null, '', location.pathname); }
   const KEY = localStorage.getItem('pv-sort-key');
+  // One-tap unlock for albums.haritt.com/create/ (the key travels in the link hash only, never to a server).
+  if (KEY && /go=albums/.test(location.hash)) { location.replace('https://albums.haritt.com/create/#k=' + encodeURIComponent(KEY)); return; }
   if (!KEY) { $('#main').innerHTML = '<div class="lock"><h2>Open this page from your link</h2><p>This page only works from the owner link.</p></div>'; return; }
-  const [rv, sort, idx] = await Promise.all([fetch('../review.json', { cache: 'no-cache' }).then(r => r.json()), fetch(EDGE + '/sort', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('../index.json', { cache: 'no-cache' }).then(r => r.json())]);
+  const [rv, sort, idx] = await Promise.all([fetch('../review.json', { cache: 'no-cache' }).then(r => r.json()), fetch(EDGE + '/sort' + Q, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('../index.json', { cache: 'no-cache' }).then(r => r.json())]);
   const dim = Object.fromEntries(idx.items.filter(Boolean).map(it => [it.id, [it.w || 4, it.h || 3]]));
   const hidden = id => sort[id] === 'hide';
   const isOn = (p, r) => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; };
@@ -73,7 +75,7 @@ dialog::backdrop{background:#120609e6}
   rv.people.forEach(p => { const have = new Set(p.rows.map(r => r[0])); Object.keys(sort).forEach(k => { const m = k.match(/^pp:([a-z0-9]+):(.+)$/); if (m && m[1] === p.key && sort[k] === 'yes' && !have.has(m[2])) p.rows.push(U(m[2], srcRow(m[2]))); }); });
   // Names guests typed in the album, waiting for the owner.
   let NQ = { queue: [], people: [] };
-  const nameApi = body => fetch(EDGE + '/name/owner', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, ...body }) }).then(r => r.json());
+  const nameApi = body => fetch(EDGE + '/name/owner' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, ...body }) }).then(r => r.json());
   try { const r = await nameApi({}); if (r.ok) NQ = r; } catch {}
   rv.people.forEach(p => { if (sort[`pn:${p.key}`]) p.name = sort[`pn:${p.key}`]; });
   const best = p => p.rows.filter(r => r[2]).sort((a, c) => c[1] - a[1])[0] || p.rows[0];
@@ -84,7 +86,7 @@ dialog::backdrop{background:#120609e6}
     const [id, , , x, y, w, h] = r, [W, H] = dim[id] || [4, 3], T = 100;
     const side = Math.min(Math.max(w * W, h * H) * 1.9, W, H), cx = (x + w / 2) * W, cy = (y + h / 2) * H;
     const l = Math.max(0, Math.min(W - side, cx - side / 2)), t = Math.max(0, Math.min(H - side, cy - side / 2));
-    return `background-image:url(${EDGE}/img/${id}/w640);background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : l / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : t / (H - side) * 100).toFixed(1)}%`;
+    return `background-image:url(${EDGE}/img/${id}/w640${Q});background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : l / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : t / (H - side) * 100).toFixed(1)}%`;
   }
   const tile = (p, r) => `<button class="f${isOn(p, r) ? ' on' : ''}" type="button" data-id="${r[0]}" data-s="" data-bg="${face(r).replace(/"/g, '')}" aria-pressed="${isOn(p, r)}"><span class="z" data-z="${r[0]}" title="See full photo">⤢</span><span class="mv" data-mv="${r[0]}" title="Someone else? Move this photo to the right person">Who?</span></button>`;
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.setAttribute('style', e.target.dataset.bg); io.unobserve(e.target); } }), { rootMargin: '400px' });
@@ -112,7 +114,7 @@ dialog::backdrop{background:#120609e6}
   function queue(k, v) { pend[k] = v; clearTimeout(tm); st('Saving…'); tm = setTimeout(flush, 700); }
   async function flush() {
     const set = pend; pend = {};
-    try { const r = await fetch(EDGE + '/sort', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, set }) }); const j = await r.json(); if (!j.ok) throw new Error(j.error); st('Saved', 'ok'); }
+    try { const r = await fetch(EDGE + '/sort' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, set }) }); const j = await r.json(); if (!j.ok) throw new Error(j.error); st('Saved', 'ok'); }
     catch (e) { Object.assign(pend, set); st('Not saved. ' + (e.message || 'Check internet.'), 'err'); }
   }
   $('#main').addEventListener('change', e => { if (e.target.id !== 'pname') return; const p = rv.people[cur], v = e.target.value.trim().replace(/\s+/g, ' '); if (!v) { e.target.value = p.name; return; } p.name = v; setK(`pn:${p.key}`, v); tabs(); });
@@ -162,7 +164,7 @@ dialog::backdrop{background:#120609e6}
   });
   $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { cur = +b.dataset.t; show(); scrollTo(0, 0); } };
   $('#main').onclick = e => {
-    const z = e.target.closest('[data-z]'); if (z) { const d = $('#big'); d.querySelector('img').src = `${EDGE}/img/${z.dataset.z}/w1400`; d.showModal(); return; }
+    const z = e.target.closest('[data-z]'); if (z) { const d = $('#big'); d.querySelector('img').src = `${EDGE}/img/${z.dataset.z}/w1400${Q}`; d.showModal(); return; }
     const mv = e.target.closest('[data-mv]'); if (mv) { moving = mv.dataset.mv; const d = $('#who'); d.querySelector('.wg').innerHTML = rv.people.map((q, k) => k === cur ? '' : `<button type="button" data-to="${k}"><i style="${face(best(q))}"></i>${q.name}</button>`).join(''); $('#newf').hidden = true; $('#newm').textContent = ''; $('[data-new]').hidden = false; d.showModal(); return; }
     const b = e.target.closest('.f'); if (!b) return;
     const p = rv.people[cur], r = p.rows.find(x => x[0] === b.dataset.id), on = !b.classList.contains('on');

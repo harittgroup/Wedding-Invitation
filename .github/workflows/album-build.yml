@@ -1,0 +1,99 @@
+name: Build client albums
+# Haritt Albums: albums.haritt.com/create/ queues an album (Drive folder link + names). This job picks it up,
+# reads every photo, makes face prints and sections, and publishes albums.haritt.com/<slug>/. Nothing is stored but small index files.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      album:
+        description: 'Test only: one album as JSON {slug,title,names,type,drive}'
+        required: false
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: album-build
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.q.outputs.jobs }}
+    steps:
+      - id: q
+        name: Albums waiting
+        env:
+          ONE: ${{ inputs.album }}
+        run: |
+          JWT=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=haritt-gallery" | jq -r .value)
+          R=$(curl -s -m 30 -X POST https://media.haritt.com/album/jobs -H "Content-Type: application/json" --data "{\"jwt\":\"$JWT\"}")
+          J=$(echo "$R" | jq -c '[.jobs[]? | {slug, title, names, type, date, drive}]' 2>/dev/null || echo '[]')
+          if [ -n "$ONE" ]; then J=$(echo "$ONE" | jq -c '[.]'); fi
+          echo "waiting: $J"
+          echo "jobs=$J" >> "$GITHUB_OUTPUT"
+  build:
+    needs: check
+    if: needs.check.outputs.jobs != '[]' && needs.check.outputs.jobs != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Tools
+        run: |
+          command -v ffprobe || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+          (cd tools/gallery && npm install --no-audit --no-fund)
+          pip install -q insightface==0.7.3 onnxruntime opencv-python-headless numpy
+          curl -sL -o /tmp/bl.zip https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip
+          mkdir -p /tmp/buffalo_l && unzip -q -o /tmp/bl.zip -d /tmp/buffalo_l
+      - name: Build albums
+        env:
+          JOBS: ${{ needs.check.outputs.jobs }}
+        run: |
+          git config --global user.name "HV Verse"; git config --global user.email "noreply@thehvverse.com"
+          tell() {  # slug status message [extra json]
+            JWT=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=haritt-gallery" | jq -r .value)
+            X="${4:-}"; [ -n "$X" ] || X='{}'
+            B=$(jq -nc --arg jwt "$JWT" --arg slug "$1" --arg st "$2" --arg msg "$3" --argjson x "$X" '{jwt:$jwt,slug:$slug,st:$st,msg:$msg} + $x')
+            curl -s -m 30 -X POST https://media.haritt.com/album/done -H "Content-Type: application/json" --data "$B"; echo
+          }
+          save() {
+            git add "a/$1"; git diff --cached --quiet && return 0
+            git commit -qm "albums: $1 $2"
+            for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && return 0; sleep $((i * 5)); done
+          }
+          N=$(echo "$JOBS" | jq length)
+          for k in $(seq 0 $((N - 1))); do
+            A=$(echo "$JOBS" | jq -c ".[$k]"); S=$(echo "$A" | jq -r .slug); DRIVE=$(echo "$A" | jq -r .drive); TYPE=$(echo "$A" | jq -r .type); NAMES=$(echo "$A" | jq -r .names)
+            echo "::group::$S"
+            ( set -e
+              ALBUM="$A" node tools/album/make.mjs init "$S"
+              tell "$S" building "Reading photos from Drive"
+              cd tools/gallery
+              BUDGET_MIN=$((280 / N)) node --max-old-space-size=4096 index.mjs "$DRIVE" "../../a/$S" 2>&1 | tee /tmp/idx.log
+              cd ../..
+              [ "$(jq '.items | length' "a/$S/index.json" 2>/dev/null || echo 0)" -gt 0 ] || { echo "no photos read"; exit 3; }
+              save "$S" "photos read"
+              tell "$S" building "Sorting photos by day and finding faces"
+              ALBUM="$A" node tools/album/make.mjs finish "$S"
+              # Second quick pass: photos without a camera time get a section guess now that sections exist.
+              (cd tools/gallery && BUDGET_MIN=15 node --max-old-space-size=4096 index.mjs "$DRIVE" "../../a/$S" > /tmp/idx2.log 2>&1 || tail -5 /tmp/idx2.log)
+              ln -sfn ../../photos/models "a/$S/models"
+              MODELS=/tmp/buffalo_l python tools/gallery/arc.py "a/$S"
+              rm -f "a/$S/models"
+              python tools/album/people.py "a/$S" "$TYPE" "$NAMES"
+              ALBUM="$A" node tools/album/make.mjs finish "$S"
+              save "$S" "ready"
+            ); RC=$?
+            T=$(jq '.items | length' "a/$S/index.json" 2>/dev/null || echo 0); C=$(jq -r '.cover // ""' "a/$S/index.json" 2>/dev/null)
+            if [ $RC -ne 0 ]; then tell "$S" failed "Could not read the Drive folder. Check it is shared as Anyone with the link." "{\"n\":$T}"
+            elif grep -q "Time budget reached" /tmp/idx.log; then tell "$S" building "$T photos ready, more coming in the next run" "{\"n\":$T,\"cover\":\"$C\"}"
+            else tell "$S" ready "Album is live" "{\"n\":$T,\"cover\":\"$C\"}"; fi
+            echo "::endgroup::"
+          done

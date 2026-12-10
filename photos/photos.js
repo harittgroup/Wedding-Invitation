@@ -3,19 +3,21 @@
   const body = document.body;
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   const EDGE = 'https://media.haritt.com';
+  // Haritt Albums: other clients' albums live at albums.haritt.com/<slug>/ and share this code (G.slug set in their data.js).
+  const SLUG = G.slug || '', Q = SLUG ? `?a=${SLUG}` : '', SH = SLUG ? '../photos/' : '';
   const VID = 'https://video.haritt.com';
   let vidSet = new Set();
   fetch(`${VID}/v/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (j?.ids) vidSet = new Set(j.ids); }).catch(() => {});
   const BEST = 16;
   const bucket = px => [1280, 1920, 2560].find(b => b >= px) || 2560;
-  const img = (id, w, h) => `${EDGE}/img/${id}/w${w}${h ? '-h' + h : ''}`;
+  const img = (id, w, h) => `${EDGE}/img/${id}/w${w}${h ? '-h' + h : ''}${Q}`;
   const direct = (id, w) => `https://lh3.googleusercontent.com/d/${id}=w${w}`;
   const big = id => { const w = bucket(innerWidth * DPR), h = bucket(innerHeight * DPR); return img(id, w, h); };
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dur = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  const fileName = it => `Pulkit-Varsha-${it.occ.name.replace(/\W+/g, '-')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
-  const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}`;
+  const fileName = it => `${(G.couple || 'Album').replace(/\W+/g, '-')}-${it.occ.name.replace(/\W+/g, '-')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
+  const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}${SLUG ? '&a=' + SLUG : ''}`;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   let arcOn = false, items = [], clusters = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover, art = null;
@@ -36,14 +38,15 @@
       items = d.items.map((it, i) => ({ ...it, i, r: it.w && it.h ? +(it.w / it.h).toFixed(3) : 1.333 }));
       const [gn, bn] = (G.couple || '').split(/\s*&\s*/);
       arcOn = !!d.arc && (!!G.arcLive || /[?&]arc=1/.test(location.search)); clusters = (d.people || []).map(c => new Set(c.items));
-      people = d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
+      people = SLUG ? [] : d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
       hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
     let sort = {}; guests = [];
     if (!mock) {
-      sort = await fetch(`${EDGE}/sort`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+      sort = await fetch(`${EDGE}/sort${Q}`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
       items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || (!it.pick && it.nsfw) || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
       fillTimes(items);
+      occs.forEach(o => { if (sort[`on:${o.id}`]) o.name = sort[`on:${o.id}`]; });
       items.forEach(it => { if (!it.pick && it.t && (G.skip || []).some(([a, b]) => it.t >= a && it.t < b)) it.hide = true; });
     }
     items.forEach(it => {
@@ -80,13 +83,13 @@
         if (m >= 0 && !people[m].name && p.key !== 'pulkit' && p.key !== 'varsha') people.splice(m, 1);
         if (p.key === 'pulkit' && people[0]) { people[0].items = L; people[0].maybe = unsure(p); }
         else if (p.key === 'varsha' && people[1]) { people[1].items = L; people[1].maybe = unsure(p); }
-        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: !p.main, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
       }
       const tg = people.find(p => p.name === 'Together');
       if (tg && people[0] && people[1]) { const s2 = new Set(people[1].items); tg.items = people[0].items.filter(i => s2.has(i)); }
     }
     // Faces guests named themselves (approved by the owner).
-    if (!mock) { const named = await fetch(EDGE + '/people', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []); const pos = new Map(items.map(it => [it.id, it.i]));
+    if (!mock) { const named = await fetch(EDGE + '/people' + Q, { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []); const pos = new Map(items.map(it => [it.id, it.i]));
       for (const v of named) { const L = v.ids.map(id => pos.get(id)).filter(i => i != null), fi = pos.get(v.face?.[0]); if (L.length && fi != null) people.push({ items: L, name: v.name, key: v.v, fam: true, guestNamed: 1, rep: [fi, ...v.face.slice(1)] }); } }
     people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
     occs.forEach(o => o.best = pickBest(o));
@@ -175,7 +178,7 @@
   function render() {
     const list = occs.filter(o => o.items.length);
     const shown = items.filter(i => !i.hide), photos = shown.filter(i => i.k === 'p').length, vids = shown.length - photos;
-    $('#cover-date').textContent = `${G.date} · ${G.place}`;
+    $('#cover-date').textContent = [G.date, G.place].filter(Boolean).join(' · ');
     $('#cel-sub').textContent = `${plural(photos, 'photo')}${vids ? ` and ${plural(vids, 'video')}` : ''} across ${list.length} celebrations.`;
 
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
@@ -365,7 +368,7 @@
     const groups = occs.filter(o => o.items.length && o.id !== 'more').sort((x, y) => (x.from || 'z').localeCompare(y.from || 'z')).map(o => [o, o.items.filter(i => set.has(i.i))]).filter(g => g[1].length);
     const more = occs.find(o => o.id === 'more'); if (more) { const m = more.items.filter(i => set.has(i.i)); if (m.length) groups.push([more, m]); }
     const n = groups.reduce((a, g) => a + g[1].length, 0), nv = groups.reduce((a, g) => a + g[1].filter(i => i.k === 'v').length, 0);
-    const title = kind === 'favs' ? 'Your favourites' : who === 'You' ? 'Your photos' : who === 'Together' ? 'Pulkit & Varsha' : who === 'Family' ? 'Their photos' : who ? `${who}'s photos` : 'Your photos';
+    const title = kind === 'favs' ? 'Your favourites' : who === 'You' ? 'Your photos' : who === 'Together' ? G.couple : who === 'Family' ? 'Their photos' : who ? `${who}'s photos` : 'Your photos';
     const faceHTML = kind === 'favs' ? '<span class="mine-face heart"><svg><use href="#i-heart"/></svg></span>' : `<span class="mine-face${(face || '').includes('--h') ? ' ph' : ''}" style="${face || ''}"></span>`;
     box.innerHTML = `<div class="mine-head">
         <button class="mine-back" type="button" data-mine-close><svg><use href="#i-l"/></svg>Back to album</button>
@@ -530,7 +533,7 @@
 
   async function zipNow() {
     if (mock) { toast('Downloads start working once the real photos are in'); return; }
-    const name = `Pulkit-Varsha-${dlLabel.replace(/\W+/g, '-')}.zip`.replace(/-+/g, '-');
+    const name = `${(G.couple || 'Album').replace(/\W+/g, '-')}-${dlLabel.replace(/\W+/g, '-')}.zip`.replace(/-+/g, '-');
     const files = dlSet.map(it => ({ url: dlUrl(it), name: fileName(it) }));
     dstep('busy'); $('#dl-progress').textContent = 'Starting…'; $('#dl-bar').style.width = '2%';
     const sw = swReady && await swReady;
@@ -561,7 +564,7 @@
     if (mock) { note.className = 'form-note'; note.textContent = 'Email links start working once the real photos are in.'; return; }
     btn.disabled = true; btn.querySelector('span').textContent = 'Sending…';
     try {
-      const r = await fetch(`${EDGE}/mail`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel }) });
+      const r = await fetch(`${EDGE}/mail${Q}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.error || 'Could not send. Please try again.');
       $('#done-title').textContent = 'Check your email'; $('#done-text').textContent = `We sent the download link to ${to}. It can take a minute to arrive.`; dstep('done');
@@ -677,7 +680,7 @@
   }
   async function arcSearch(faceStyle) {
     try {
-      if (!window.Arc) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'arc.js?v=1'; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+      if (!window.Arc) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = SH + 'arc.js?v=1'; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
       note('Getting ready…', 6);
       const [, D] = await Promise.all([Arc.load(f => note('Getting ready…', 6 + Math.round(f * 54))), arcPrints()]);
       note('Reading your face…', 64);
@@ -730,7 +733,7 @@
     if (!ctx || name.length < 2) return $('#name-in').focus();
     const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Saving…';
     try {
-      const r = await fetch(EDGE + '/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ...ctx }) }).then(r => r.json());
+      const r = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ...ctx }) }).then(r => r.json());
       if (!r.ok) throw new Error(r.error);
       localStorage.setItem('pv-named:' + (ctx.key || 'me'), '1');
       box.innerHTML = `<p class="mine-name-done">Thank you. <b>${esc(name)}</b> will show here once the family approves it.</p>`;

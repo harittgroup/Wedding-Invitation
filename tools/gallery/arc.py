@@ -103,7 +103,7 @@ def person(seed_vec, hi=0.45, lo=0.40):
     return best, s2
 
 couple = idx.get('couple')
-REF = {k: json.loads(v) for k, v in re.findall(r'(groom|bride):\s*(\[[^\]]*\])', data_js.split('faces:')[1][:300])}
+REF = {k: json.loads(v) for k, v in re.findall(r'(groom|bride):\s*(\[[^\]]*\])', (data_js.split('faces:') + [''])[1][:300])}
 if 'groom' in REF and 'bride' in REF:
     gj, bj = ref_face(REF['groom']), ref_face(REF['bride'])
     g, gs = person(E[gj]); b, bs = person(E[bj])
