@@ -251,7 +251,7 @@
       return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) + ', ' : ''}${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
     };
     // Grouped like a family album: the couple, then family, then friends. Long groups show 2 rows with "Show all".
-    { const grp = (t, ps, cls) => ps.length ? `<div class="pg${cls ? ' ' + cls : ''}"><h4>${t}<small>${ps.length}</small></h4><div class="pg-row">${ps.map(p => personHTML(p, people.indexOf(p))).join('')}</div>${ps.length > 12 ? `<button type="button" class="pg-more" data-pg-more>Show all ${ps.length}</button>` : ''}</div>` : '';
+    { const grp = (t, ps, cls) => ps.length ? `<div class="pg${cls ? ' ' + cls : ''}"><h4>${t}<small>${ps.length}</small></h4><div class="pg-row">${ps.map(p => personHTML(p, people.indexOf(p))).join('')}</div>${ps.length > 18 ? `<button type="button" class="pg-more" data-pg-more>Show all ${ps.length}</button>` : ''}</div>` : '';
       const friends = fam.filter(p => p.name && fr(p.name) >= 0), family = fam.filter(p => !friends.includes(p));
       $('#people').insertAdjacentHTML('beforeend', grp('The couple', main0, 'pg-c') + grp('Family', family) + grp('Friends', friends)); }
     { const fp = $('.fy2-people'); if (fp) fp.style.display = people.length ? '' : 'none'; }
@@ -954,7 +954,7 @@
     $('#fav-pill').onclick = () => showSet(favSet(), 'favs');
     sheet.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
     sheet.querySelector('[data-retry]').onclick = () => camStart();
-    $('#cam-shot').onclick = camShot;
+    { const cs = $('#cam-shot'); if (cs) cs.onclick = camShot; }
     sheet.querySelectorAll('[data-pick]').forEach(inp => inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) search(f); });
     D.querySelectorAll('[data-dl-close]').forEach(b => b.onclick = closeDl);
     $('#dl-now').onclick = zipNow;
