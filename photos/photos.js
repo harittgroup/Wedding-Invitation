@@ -78,13 +78,13 @@
         if (p.guest) {
           if (m >= 0) Object.assign(people[m], { items: L, maybe: unsure(p), checked: 1, key: p.key }, sort[`pn:${p.key}`] ? { name: p.name } : {});
           // Guests the owner named show in the face row too.
-          else if (sort[`pn:${p.key}`] && L.length) { const b = p.rows.filter(r => (r[2] || sort[`pp:${p.key}:${r[0]}`] === 'yes') && pos.has(r[0]) && sort[`pp:${p.key}:${r[0]}`] !== 'no' && r[5] < 1).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+          else if (sort[`pn:${p.key}`] && L.length) { const b = p.rows.filter(r => (r[2] || sort[`pp:${p.key}:${r[0]}`] === 'yes') && pos.has(r[0]) && sort[`pp:${p.key}:${r[0]}`] !== 'no' && r[5] < 1).sort((a, c) => c[1] - a[1]).slice(0, 25).sort((a, c) => c[5] * c[6] - a[5] * a[6])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
           continue;
         }
         if (m >= 0 && !people[m].name && p.key !== 'pulkit' && p.key !== 'varsha') people.splice(m, 1);
         if (p.key === 'pulkit' && people[0]) { people[0].items = L; people[0].maybe = unsure(p); }
         else if (p.key === 'varsha' && people[1]) { people[1].items = L; people[1].maybe = unsure(p); }
-        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: !p.main, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1]).slice(0, 25).sort((a, c) => c[5] * c[6] - a[5] * a[6])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: !p.main, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
       }
       const tg = people.find(p => p.name === 'Together');
       if (tg && people[0] && people[1]) { const s2 = new Set(people[1].items); tg.items = people[0].items.filter(i => s2.has(i)); }
@@ -799,6 +799,7 @@
       const mz = e.target.closest('[data-mbz]'); if (mz) { const L = maybeSet.map(i => items[i]); L.pick = 1; return open(items[+mz.dataset.mbz], L); }
       const mb = e.target.closest('[data-mb]'); if (mb) { mb.setAttribute('aria-pressed', mb.getAttribute('aria-pressed') !== 'true'); return syncMaybe(); }
       if (e.target.closest('#maybe-more')) return mbMore();
+      if (e.target.closest('#maybe-x')) { $('#maybe').hidden = true; return; }
       if (e.target.closest('#maybe-no')) { mbSave(maybeSet, []); $('#maybe').hidden = true; return; }
       if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []), pk = $$('#maybe-row .mb[aria-pressed="true"]').map(b => +b.dataset.mb); pk.forEach(i => set.add(i)); mbSave(maybeSet, pk); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace, foundWho || undefined); }
       if (e.target.closest('[data-sel-go]')) return selOn ? selEnd() : selStart();

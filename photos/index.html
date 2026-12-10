@@ -20,10 +20,10 @@
 <meta name="theme-color" content="#1a0a0d">
 <link rel="preconnect" href="https://media.haritt.com">
 <link rel="preload" href="../fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="photos.css?v=59">
+<link rel="stylesheet" href="photos.css?v=60">
 <script defer src="data.js?v=51"></script>
 <script defer src="music.js?v=51"></script>
-<script defer src="photos.js?v=72"></script>
+<script defer src="photos.js?v=73"></script>
 <script type="speculationrules">{"prerender":[{"source":"list","urls":["../story/"],"eagerness":"moderate"}]}</script>
 <style>@view-transition{navigation:auto}</style>
 </head>
@@ -97,6 +97,7 @@
 
 <div class="maybe" id="maybe" hidden>
   <div class="maybe-in">
+    <button class="maybe-x" type="button" id="maybe-x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <p class="maybe-t"><b>Are these you too?</b><span>We are not fully sure about these <span id="maybe-n"></span>. Tap the right ones.</span></p>
     <div class="maybe-row" id="maybe-row"></div>
     <div class="maybe-act"><button class="btn small line" type="button" id="maybe-more" hidden>More</button><button class="btn small line" type="button" id="maybe-no">None of these</button><button class="btn small wine" type="button" id="maybe-add" disabled><svg><use href="#i-check"/></svg><span>Add</span></button></div>
