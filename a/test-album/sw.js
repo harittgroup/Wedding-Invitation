@@ -1,1 +1,0 @@
-import '../photos/sw.js';
