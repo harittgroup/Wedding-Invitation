@@ -797,7 +797,10 @@
     try {
       const D = await arcPrints(), c = curP && curP.name ? personCent(D, curP) : null, prints = c ? [c] : lastPrints;
       if (!prints) { n.textContent = 'Use "Find my photos" with a selfie to check again.'; n.hidden = false; return; }
-      const r = arcMatch(D, prints), cand = [...r.hit, ...r.maybe.map(x => x[1]).filter(i => !r.hit.has(i))];
+      // Strict: only faces that really look like this person (offline check: other people stay under ~0.45), best first.
+      const best = new Map(), q = c || null;
+      if (q) for (let j = 0; j < D.n; j++) { const i = D.item[j], f = D.meta.faces[j]; if (i < 0 || f[3] < .02 || f[5] < .5) continue; const v = cosJ(D, j, q); if (v >= .47 && v > (best.get(i) ?? 0)) { best.set(i, v); mbW.set(`me:${items[i].id}`, f[3]); } }
+      const cand = q ? [...best].sort((a, b) => b[1] - a[1]).map(x => x[0]) : [...arcMatch(D, prints).hit];
       await showMaybe(cand, curP && curP.name ? `Is this ${curP.name} too?` : 'Are these you too?');
       if (mbAll.length) { $('#maybe').classList.remove('mini'); n.textContent = `Found ${plural(mbAll.length, 'more photo')} to check.`; }
       else n.textContent = 'Checked again. No new photos, everything is already here.';
