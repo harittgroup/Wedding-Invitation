@@ -99,3 +99,15 @@ footer{padding-bottom:130px}
 @media(max-width:620px){.top-mark{top:14px;right:12px}.top-mark span{width:20px;height:30px}}
 
 .fit-note:empty{display:none}
+
+/* Bulk: whole guest list */
+.bulk-help{margin:0 0 10px;font-size:14px;line-height:1.55;color:var(--muted,#6b5a4c)}
+#bulk-list{width:100%;box-sizing:border-box;min-height:110px;padding:12px 14px;border:1px solid #d8c39a;border-radius:12px;background:#fffdf8;font:15px/1.5 inherit;font-family:inherit;resize:vertical}
+#bulk-list:focus{outline:0;border-color:#b98f3e;box-shadow:0 0 0 3px #e2c47c44}
+.bulk-row{display:flex;justify-content:space-between;align-items:center;margin:10px 0 12px;gap:10px}
+.bulk-file{cursor:pointer}
+.bulk-count{font-size:13px;color:var(--muted,#6b5a4c)}
+.bulk-go{width:100%;justify-content:center;border:0;cursor:pointer}
+.bulk-go:disabled{opacity:.5;cursor:default}
+.bulk-prog{height:6px;border-radius:9px;background:#eadfca;overflow:hidden;margin-top:12px}
+.bulk-prog i{display:block;height:100%;width:0;background:#b98f3e;transition:width .3s}
