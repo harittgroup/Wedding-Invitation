@@ -752,3 +752,11 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 .vf-ask button:hover{background:#e2c47c22}
 .viewer.playing .v-faces,.viewer.zoomed .v-faces{display:none}
 @media (max-width:700px){.vf i{width:36px;height:36px}.v-faces{gap:4px 10px;padding-top:6px}}
+
+/* Phones: just the photo; a tap brings faces and buttons */
+@media (hover:none){
+  .v-bar,.v-faces,.v-nav{transition:opacity .25s,transform .25s}
+  .viewer:not(.ui-on) .v-bar,.viewer:not(.ui-on) .v-faces,.viewer:not(.ui-on) .v-nav{opacity:0;pointer-events:none;transform:translateY(8px)}
+  .viewer:not(.ui-on) .v-nav{transform:none}
+}
+@media (max-width:520px){.v-bar{gap:0;justify-content:space-between;padding-left:6px;padding-right:6px}.v-act{min-width:0;flex:1;padding:8px 2px;font-size:10.5px;white-space:nowrap}.v-act svg{width:22px;height:22px}}

@@ -470,7 +470,8 @@
   });
   function open(it, from) {
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
-    V.hidden = false; lock(); stage.innerHTML = ''; show(false); $('[data-v-close]').focus({ preventScroll: true });
+    V.hidden = false; V.classList.remove('ui-on'); lock(); stage.innerHTML = ''; show(false);
+    if (matchMedia('(hover:none)').matches && !localStorage.getItem('pv-tap-tip')) { localStorage.setItem('pv-tap-tip', '1'); setTimeout(() => toast('Tap the photo to see faces and options'), 900); } $('[data-v-close]').focus({ preventScroll: true });
   }
   function close() { if (V.hidden) return; V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
   function play() {
@@ -877,7 +878,7 @@
       snap(); drag = null;
       if (false) {}
       else if (dy > 90) close();
-      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else { clearTimeout(tapT); tapT = setTimeout(() => { if (Z.z === 1) V.classList.toggle('chrome-off'); }, 300); } }
+      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { if (playing) stop(); else { clearTimeout(tapT); tapT = setTimeout(() => { if (Z.z !== 1) return; if (V.classList.contains('chrome-off')) V.classList.remove('chrome-off'); else V.classList.toggle('ui-on'); }, 300); } }
     });
     stage.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches && e.target === stage && Z.z === 1) close(); });
 
