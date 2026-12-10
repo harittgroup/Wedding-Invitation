@@ -457,7 +457,7 @@
     const js = all.filter(j => { const f = m.faces[j]; return f[3] >= .035 && f[3] >= mx * .4 && f[5] >= .5 && f[1] > .005 && f[1] + f[3] < .995; }).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
     if (!js.length) return;
     box.innerHTML = js.map(j => { const f = m.faces[j], k = faceOwner(it, f.slice(1, 5)), p = people[k];
-      return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden><b>Who is this?</b><button type="button" data-vf-me>It's me</button><button type="button" data-vf-other>Someone I know</button></div>`;
+      return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden><b>Is this you?</b><button type="button" data-vf-me>Yes, this is me</button><button type="button" data-vf-other>No, someone else</button></div>`;
     box.hidden = false;
   }
   let vfJ = null;
