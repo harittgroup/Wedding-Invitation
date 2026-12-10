@@ -385,7 +385,7 @@
         <h2>${esc(title)}</h2>
         <p>${plural(n - nv, 'photo')}${nv ? ` and ${plural(nv, 'video')}` : ''} · ${groups.length === 1 ? groups[0][0].name : `${groups.length} celebrations`}</p>
         ${kind !== 'favs' && nameCtx && !localStorage.getItem('pv-named:' + nmKey(nameCtx)) ? `<div class="mine-name" id="mine-name"><button type="button" class="mine-name-open" data-name-open>${nameCtx.other ? 'Know who this is? Add their name' : 'Add your name, so family can find you here'}</button></div>` : ''}
-        <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button><button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button>${kind !== 'favs' && arcOn && !mock ? `<button class="btn line" type="button" data-mine-again><svg><use href="#i-face"/></svg>Check again</button>` : ''}</div><p class="mine-again-n" id="mine-again-n" hidden></p>
+        <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button><button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button>${kind !== 'favs' && arcOn && !mock && curP?.name !== 'Together' ? `<button class="btn line" type="button" data-mine-again><svg><use href="#i-face"/></svg>Check again</button>` : ''}</div><p class="mine-again-n" id="mine-again-n" hidden></p>
       </div>
       ${groups.length > 1 ? `<nav class="mine-chips" aria-label="Celebrations">${groups.map(([o, l]) => `<a href="#mine-${o.id}" data-mine-jump="${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}>${esc(o.name)}<small>${l.length}</small></a>`).join('')}</nav>` : ''}
       ${groups.map(([o, l]) => `<div class="mine-occ" id="mine-${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}><div class="mine-occ-h"><h3>${esc(o.name)}</h3><span>${l.length}</span></div><div class="grid" data-mine-grid="${o.id}"></div></div>`).join('')}`;
@@ -481,7 +481,8 @@
     { const m = D.meta, rb = p.rep ? p.rep.slice(1, 5) : [0, 0, 0, 0], cand = p.rep && items[p.rep[0]] ? m.byImg.get(items[p.rep[0]].id) || [] : [];
       let rj = -1, bo = .3; cand.forEach(j => { const o = iou(m.faces[j].slice(1, 5), rb); if (o > bo) { bo = o; rj = j; } });
       // No exact face for their picture (e.g. an older family face): take their surest checked face from the review list.
-      if (rj < 0 && p.key) { const rp = rvData?.people?.find(x => x.key === p.key), S = new Set(p.items.map(i => items[i].id));
+      const pk = p.key || (p === people[0] ? 'pulkit' : p === people[1] ? 'varsha' : null);
+      if (rj < 0 && pk) { const rp = rvData?.people?.find(x => x.key === pk), S = new Set(p.items.map(i => items[i].id));
         for (const r of (rp?.rows || []).filter(r => r[2] && r[5] < 1 && S.has(r[0])).sort((a, b) => b[1] - a[1]).slice(0, 10)) {
           for (const j of m.byImg.get(r[0]) || []) if (iou(m.faces[j].slice(1, 5), r.slice(3, 7)) > .5) { rj = j; break; } if (rj >= 0) break; } }
       if (rj >= 0) { const r = new Float32Array(512); for (let k = 0; k < 512; k++) r[k] = D.P[rj * 512 + k] / D.norm[rj];
