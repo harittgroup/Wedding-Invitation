@@ -51,6 +51,14 @@ const download = async (id, file) => {
   if ((r.headers.get('content-type') || '').includes('text/html')) throw new Error(`not public or blocked: ${id}`);
   await pipeline(Readable.fromWeb(r.body), createWriteStream(file));
 };
+// Client albums (NAME_TIME=1): photos with no camera time get one from the file name (WhatsApp, IMG_20261209_130932, PXL_..., VID-20261209-...).
+const nameTime = n => {
+  let m = /(20\d\d)-(\d\d)-(\d\d) at (\d{1,2})\.(\d\d)\.(\d\d)\s*([AP]M)?/i.exec(n);
+  if (m) { let h = +m[4] % 12; if (/pm/i.test(m[7] || '')) h += 12; else if (!m[7]) h = +m[4]; return `${m[1]}-${m[2]}-${m[3]}T${String(h).padStart(2, '0')}:${m[5]}:${m[6]}`; }
+  m = /(20\d\d)(\d\d)(\d\d)[_-](\d\d)(\d\d)(\d\d)/.exec(n); if (m) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`;
+  m = /(?:IMG|VID|PXL)[-_](20\d\d)(\d\d)(\d\d)/i.exec(n); if (m) return `${m[1]}-${m[2]}-${m[3]}T12:00:00`;
+  return null;
+};
 const exifTime = s => s ? String(s).replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3').replace(' ', 'T').slice(0, 19) : null;
 const toIST = d => new Date(new Date(d).getTime() + IST).toISOString().slice(0, 19);
 const q = v => Math.max(-127, Math.min(127, Math.round(v * 400)));
@@ -210,6 +218,7 @@ async function main() {
   await save(true);
 
   async function save(final) {
+  if (process.env.NAME_TIME) for (const it of got) if (!it.t) it.t = nameTime(it.n) || undefined;
   const items = [...got].sort((a, b) => (a.t || '9').localeCompare(b.t || '9') || a.n.localeCompare(b.n));
   // Best guess of the function for items without a camera time: nearest shot number from the same phone, else colour match.
   const occOf = t => t && !SKIP.some(([a, b]) => t >= a && t < b) ? OCC.find(o => t >= o.from && t < o.to)?.id : undefined;

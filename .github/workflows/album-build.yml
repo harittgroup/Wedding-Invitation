@@ -76,14 +76,14 @@ jobs:
               ALBUM="$A" node tools/album/make.mjs init "$S"
               tell "$S" building "Reading photos from Drive"
               cd tools/gallery
-              BUDGET_MIN=$((280 / N)) node --max-old-space-size=4096 index.mjs "$DRIVE" "../../a/$S" 2>&1 | tee /tmp/idx.log
+              NAME_TIME=1 BUDGET_MIN=$((280 / N)) node --max-old-space-size=4096 index.mjs "$DRIVE" "../../a/$S" 2>&1 | tee /tmp/idx.log
               cd ../..
               [ "$(jq '.items | length' "a/$S/index.json" 2>/dev/null || echo 0)" -gt 0 ] || { echo "no photos read"; exit 3; }
               save "$S" "photos read"
               tell "$S" building "Sorting photos by day and finding faces"
               ALBUM="$A" node tools/album/make.mjs finish "$S"
               # Second quick pass: photos without a camera time get a section guess now that sections exist.
-              (cd tools/gallery && BUDGET_MIN=15 node --max-old-space-size=4096 index.mjs "$DRIVE" "../../a/$S" > /tmp/idx2.log 2>&1 || tail -5 /tmp/idx2.log)
+              (cd tools/gallery && NAME_TIME=1 BUDGET_MIN=15 node --max-old-space-size=4096 index.mjs "$DRIVE" "../../a/$S" > /tmp/idx2.log 2>&1 || tail -5 /tmp/idx2.log)
               ln -sfn ../../photos/models "a/$S/models"
               MODELS=/tmp/buffalo_l python tools/gallery/arc.py "a/$S"
               rm -f "a/$S/models"
