@@ -4,7 +4,7 @@
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   const EDGE = 'https://media.haritt.com';
   // Haritt Albums: other clients' albums live at albums.haritt.com/<slug>/ and share this code (G.slug set in their data.js).
-  const MB_MIN = .36, MB_MAX = 36; // "Is this you too?": only fairly likely photos, best 36
+  const MB_MIN = .36, MB_MAX = 36, mbW = new Map(); // face width each suggestion is based on // "Is this you too?": only fairly likely photos, best 36
   const SLUG = G.slug || '', Q = SLUG ? `?a=${SLUG}` : '', SH = SLUG ? '../photos/' : '';
   const VID = 'https://video.haritt.com';
   let vidSet = new Set();
@@ -67,7 +67,7 @@
       const pos = new Map(items.map(it => [it.id, it.i]));
       const pick = p => { const have = new Set(p.rows.map(r => r[0])), add = Object.keys(sort).filter(k => k.startsWith(`pp:${p.key}:`) && sort[k] === 'yes').map(k => k.slice(p.key.length + 4)).filter(id => !have.has(id));
         return p.rows.filter(r => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; }).map(r => r[0]).concat(add).map(id => pos.get(id)).filter(i => i != null); };
-      const unsure = p => p.rows.filter(r => !r[2] && r[1] >= MB_MIN && !sort[`pp:${p.key}:${r[0]}`]).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide).slice(0, MB_MAX);
+      const unsure = p => p.rows.filter(r => !r[2] && r[1] >= MB_MIN && !sort[`pp:${p.key}:${r[0]}`] && (mbW.set(`${p.key}:${r[0]}`, r[5]), 1)).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide).slice(0, MB_MAX);
       for (const p of rv.people) {
         if (sort[`pn:${p.key}`]) p.name = sort[`pn:${p.key}`];
         const L = pick(p);
@@ -676,7 +676,7 @@
       const ok = cs ? (cs[j] >= .55 || (sc[j] >= SURE && cs[j] >= .45)) : sc[j] >= SURE;
       const v = cs ? Math.max(cs[j], sc[j]) : sc[j];
       if (ok) sure.add(i);
-      if (v > (best.get(i) ?? -1)) best.set(i, v);
+      if (v > (best.get(i) ?? -1)) { best.set(i, v); mbW.set(`me:${items[i].id}`, D.meta.faces[j][3]); }
     }
     const hit = new Set(sure), maybe = [];
     // A guest checked by the owner (photos/review/): if the selfie is that guest, use the checked list.
@@ -720,7 +720,9 @@
     // Drop photos whose every face already belongs to someone else (e.g. a solo photo of Rishi is never "Is this Pulkit?").
     const tok = ++mbTok, m = await arcMeta().catch(() => null); if (tok !== mbTok) return;
     if (m) { const claim = new Map(); people.forEach(pp => { if (!pp.name || pp.name === 'Together' || !pp.items || (pp.key || 'p:' + pp.name) === mbKey) return; pp.items.forEach(i => claim.set(i, (claim.get(i) || 0) + 1)); });
-      mbAll = mbAll.filter(i => { const c = claim.get(i) || 0; return !c || c < (m.byImg.get(items[i].id) || []).length; }); }
+      mbAll = mbAll.filter(i => { const c = claim.get(i) || 0; return !c || c < (m.byImg.get(items[i].id) || []).length; });
+      const wk = mbKey.startsWith('p:') ? 'me' : mbKey;
+      mbAll = mbAll.filter(i => { const w = mbW.get(`${wk}:${items[i].id}`) ?? mbW.get(`me:${items[i].id}`); if (w == null) return true; const mx = Math.max(...(m.byImg.get(items[i].id) || []).map(j => m.faces[j][3])); return w >= mx * .55; }); }
     if (!mbAll.length) { box.hidden = true; return; }
     $('#maybe-row').innerHTML = ''; mbMore(); box.hidden = false;
   }
