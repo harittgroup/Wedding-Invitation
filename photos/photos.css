@@ -763,3 +763,9 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 /* Long-press selects photos: no phone image menu, no text selection */
 .tile,.tile img,.maybe-row img,.mine img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 .tile img,.maybe-row img{pointer-events:none}
+
+/* Maybe row: bigger photos, open full to check */
+.mb .mb-z{position:absolute;right:6px;bottom:6px;width:30px;height:30px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;font-size:14px}
+@media (max-width:700px){.maybe-row .mb{width:40vw;height:52vw;flex:none}.maybe-row .mb img{width:100%;height:100%;object-fit:cover}}
+.v-pick[aria-pressed="true"]{color:var(--gold-l)}
+.v-pick[aria-pressed="true"] svg{stroke:currentColor}

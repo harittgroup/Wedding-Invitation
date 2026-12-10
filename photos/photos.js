@@ -424,7 +424,7 @@
     $('#v-dl').href = it.ph ? '#' : dlUrl(it);
     $('#v-dl span').textContent = it.k === 'v' ? 'Download video' : 'Download';
     $('#v-prev').disabled = idx === 0; $('#v-next').disabled = idx === list.length - 1;
-    syncFavBtn(); renderFaces(it);
+    syncFavBtn(); renderFaces(it); syncPick();
     const nx = list[idx + 1]; if (nx && !nx.ph && nx.k === 'p') new Image().src = big(nx.id);
     if (!mock) history.replaceState(null, '', `#p=${it.id}`);
   }
@@ -448,7 +448,7 @@
     const box = $('#v-faces'); if (!box) return; box.hidden = true; box.innerHTML = '';
     if (!arcOn || mock || it.k !== 'p' || it.ph) return;
     const m = await arcMeta().catch(() => null); if (!m || list[idx] !== it) return;
-    const js = (m.byImg.get(it.id) || []).filter(j => m.faces[j][3] >= .035 && m.faces[j][5] >= .6).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
+    const js = (m.byImg.get(it.id) || []).filter(j => { const f = m.faces[j]; return f[3] >= .035 && f[5] >= .5 && f[1] > .005 && f[1] + f[3] < .995; }).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
     if (!js.length) return;
     box.innerHTML = js.map(j => { const f = m.faces[j], k = faceOwner(it, f.slice(1, 5)), p = people[k];
       return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden><b>Who is this?</b><button type="button" data-vf-me>It's me</button><button type="button" data-vf-other>Someone I know</button></div>`;
@@ -476,9 +476,12 @@
     if (e.target.closest('[data-vf-me]')) return faceFind(false);
     if (e.target.closest('[data-vf-other]')) return faceFind(true);
   });
+  // Opened from "Are these you too?": a button to say yes/no for this photo.
+  let vPick = false;
+  const syncPick = () => { const b = $('#v-pick'); if (!b) return; b.hidden = !vPick; if (!vPick) return; const m = $(`#maybe-row .mb[data-mb="${list[idx].i}"]`), on = m?.getAttribute('aria-pressed') === 'true'; b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? 'Added' : 'Yes, add it'; };
   function open(it, from) {
     list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
-    V.hidden = false; V.classList.remove('ui-on'); lock(); stage.innerHTML = ''; show(false);
+    vPick = !!(from && from.pick); V.hidden = false; V.classList.remove('ui-on'); if (vPick) V.classList.add('ui-on'); lock(); stage.innerHTML = ''; show(false);
     if (matchMedia('(hover:none)').matches && !localStorage.getItem('pv-tap-tip')) { localStorage.setItem('pv-tap-tip', '1'); setTimeout(() => toast('Tap the photo to see faces and options'), 900); } $('[data-v-close]').focus({ preventScroll: true });
   }
   function close() { if (V.hidden) return; V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
@@ -697,7 +700,7 @@
     maybeSet = list; const box = $('#maybe'); if (!box) return;
     const t = box.querySelector('.maybe-t b'); if (t) t.textContent = title || 'Are these you too?';
     if (!list.length) { box.hidden = true; return; }
-    $('#maybe-row').innerHTML = list.map(i => `<button type="button" class="mb" data-mb="${i}" aria-pressed="false"><img src="${img(items[i].id, 320)}" alt="" loading="lazy"><i><svg><use href="#i-check"/></svg></i></button>`).join('');
+    $('#maybe-row').innerHTML = list.map(i => `<button type="button" class="mb" data-mb="${i}" aria-pressed="false"><img src="${img(items[i].id, 640)}" alt="" loading="lazy"><i><svg><use href="#i-check"/></svg></i><span class="mb-z" data-mbz="${i}" role="button" aria-label="See full photo">⤢</span></button>`).join('');
     $('#maybe-n').textContent = list.length; box.hidden = false; syncMaybe();
   }
   const syncMaybe = () => { const n = $$('#maybe-row .mb[aria-pressed="true"]').length; $('#maybe-add').disabled = !n; $('#maybe-add span').textContent = n ? `Add ${n}` : 'Add'; };
@@ -759,6 +762,7 @@
   // ---------- Wire up ----------
   function wire() {
     document.addEventListener('click', e => {
+      const mz = e.target.closest('[data-mbz]'); if (mz) { const L = maybeSet.map(i => items[i]); L.pick = 1; return open(items[+mz.dataset.mbz], L); }
       const mb = e.target.closest('[data-mb]'); if (mb) { mb.setAttribute('aria-pressed', mb.getAttribute('aria-pressed') !== 'true'); return syncMaybe(); }
       if (e.target.closest('#maybe-no')) { $('#maybe').hidden = true; return; }
       if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []); $$('#maybe-row .mb[aria-pressed="true"]').forEach(b => set.add(+b.dataset.mb)); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace); }
@@ -809,6 +813,7 @@
     const fsSync = () => { const on = !!fsEl() || pseudo || (innerHeight >= screen.height - 2 && matchMedia('(hover:hover)').matches); V.classList.toggle('is-full', on); $('#v-full span').textContent = on ? 'Exit full screen' : 'Full screen'; };
     addEventListener('resize', fsSync); document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
     $('#v-music').onclick = () => { musicOn = !musicOn; localStorage.setItem('pv-music', musicOn ? '1' : '0'); if (musicOn && playing) window.AlbumMusic?.start(); else window.AlbumMusic?.stop(); syncMusic(); };
+    $('#v-pick').onclick = () => { const m = $(`#maybe-row .mb[data-mb="${list[idx].i}"]`); if (m) { m.setAttribute('aria-pressed', m.getAttribute('aria-pressed') !== 'true'); syncMaybe(); syncPick(); } };
     $('#v-fav').onclick = () => toggleFav(list[idx]);
     const branded = async it => { toast('Preparing your photo…'); const r = await fetch(dlUrl(it)); if (!r.ok) throw 0; const { brand } = await import('./brand.js'); return new File([await brand(await r.blob())], fileName(it).replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }); };
     // 1-3 photos: save them as photos (share sheet on phones, plain files on computers), no zip.
