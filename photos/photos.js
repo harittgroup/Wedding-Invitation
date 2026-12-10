@@ -712,10 +712,15 @@
       showMaybe(maybe.map(x => x[1]));
     } catch (e) { console.error(e); none('Something went wrong', 'Check your internet and try again.'); }
   }
-  function showMaybe(list, title) {
+  let mbTok = 0;
+  async function showMaybe(list, title) {
     const box = $('#maybe'); if (!box) return;
     const seen = new Set(mbLoad().seen), have = foundSet || new Set();
     mbAll = list.filter(i => !have.has(i) && !items[i].hide && !seen.has(items[i].id)); mbTitle = title || 'Are these you too?'; maybeSet = [];
+    // Drop photos whose every face already belongs to someone else (e.g. a solo photo of Rishi is never "Is this Pulkit?").
+    const tok = ++mbTok, m = await arcMeta().catch(() => null); if (tok !== mbTok) return;
+    if (m) { const claim = new Map(); people.forEach(pp => { if (!pp.name || pp.name === 'Together' || !pp.items || (pp.key || 'p:' + pp.name) === mbKey) return; pp.items.forEach(i => claim.set(i, (claim.get(i) || 0) + 1)); });
+      mbAll = mbAll.filter(i => { const c = claim.get(i) || 0; return !c || c < (m.byImg.get(items[i].id) || []).length; }); }
     if (!mbAll.length) { box.hidden = true; return; }
     $('#maybe-row').innerHTML = ''; mbMore(); box.hidden = false;
   }
