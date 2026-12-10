@@ -8,7 +8,7 @@ window.GALLERY = {
  "date": "",
  "type": "event",
  "place": "",
- "cover": null,
+ "cover": "1eIRvYHO533KCJOIGTcldg6JFW8nY40VA",
  "artLive": false,
  "arcLive": true
 };
