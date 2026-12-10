@@ -663,6 +663,7 @@ main{padding-bottom:20px}
 .mine-head h2{margin:0;font:500 clamp(36px,5vw,56px)/1 var(--serif);color:var(--wine)}
 .mine-head p{margin:10px 0 22px;font:600 italic 19px/1.4 var(--serif);color:var(--muted)}
 .mine-btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.mine-again-n{margin:12px 0 0;font-size:14px;color:#7a5a3a;text-align:center}
 .mine-btns .btn.gold{background:linear-gradient(180deg,#f0d48e,#c99c46);color:#2a1408;border:0}
 .mine-chips{position:sticky;top:0;z-index:15;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:22px -8px 6px;padding:12px 8px;background:#f8edd6eb;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .mine-chips a{display:inline-flex;align-items:baseline;gap:6px;padding:9px 16px;border-radius:999px;background:#fffaf0;box-shadow:inset 0 0 0 1px #e2c47c88;text-decoration:none;font:600 13px/1 var(--sans);color:var(--ink)}
