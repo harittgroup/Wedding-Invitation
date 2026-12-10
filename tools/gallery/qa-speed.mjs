@@ -5,7 +5,7 @@ const targets = [['new', 'http://localhost:8765/photos/']];
 const b = await chromium.launch();
 for (const [net, kbps, lat] of [['4g', 9000, 60], ['slow4g', 3000, 150]]) for (const [name, url] of targets) {
   const ctx = await b.newContext({ ...devices['iPhone 13'] }), p = await ctx.newPage();
-  p.on('pageerror', e => console.log(`PAGEERR ${name} ${e.message}`));
+  p.on('pageerror', e => console.log(`PAGEERR ${name} ${e.message}`)); p.on('console', m => { if (m.type() === 'error') console.log(`CONSOLE ${name} ${m.text().slice(0, 300)}`); });
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: lat, downloadThroughput: kbps * 128, uploadThroughput: 750 * 128 });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
