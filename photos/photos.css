@@ -856,3 +856,18 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
   .pg:not(.open) .pg-row .person:nth-child(n+19){display:flex}
   .pg-more{display:none}
 }
+
+/* Section header (Dec 10): slim title instead of a second big photo (the celebration card above already shows it) */
+.banner.slim{margin:0 auto 18px}
+.slim-in{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:clamp(16px,3vw,32px);padding:clamp(22px,3vw,34px) 0 clamp(16px,2vw,22px);border-bottom:1px solid color-mix(in srgb,var(--acc,#c48a12) 35%,#e6d3ac)}
+.slim-n{font:500 clamp(44px,6vw,72px)/.8 var(--serif);color:var(--acc,#b8893a);font-variant-numeric:lining-nums}
+.slim-n i{font-style:normal;font-size:.32em;color:var(--muted);margin-left:4px;letter-spacing:.04em}
+.slim-t small{display:block;font:600 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--acc,#b8893a);margin-bottom:8px}
+.slim-t h2{margin:0;font:500 clamp(32px,4.4vw,52px)/1.02 var(--serif);color:var(--wine)}
+.slim-t p{margin:6px 0 0;font:italic 500 clamp(15px,1.6vw,18px)/1.35 var(--serif);color:var(--muted)}
+.slim .banner-btns .btn{height:40px;padding:0 16px;font-size:13.5px}
+@media (max-width:700px){
+  .slim-in{grid-template-columns:auto 1fr;align-items:center;row-gap:14px}
+  .slim .banner-btns{grid-column:1/-1}
+  .slim .banner-btns .btn{flex:1;justify-content:center}
+}
