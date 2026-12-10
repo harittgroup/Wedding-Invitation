@@ -454,7 +454,7 @@
     if (!arcOn || mock || it.k !== 'p' || it.ph) return;
     const m = await arcMeta().catch(() => null); if (!m || list[idx] !== it) return;
     const all = m.byImg.get(it.id) || [], mx = Math.max(0, ...all.map(j => m.faces[j][3]));
-    const js = all.filter(j => { const f = m.faces[j]; return f[3] >= .035 && f[3] >= mx * .55 && f[5] >= .5 && f[1] > .005 && f[1] + f[3] < .995; }).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
+    const js = all.filter(j => { const f = m.faces[j]; return f[3] >= .035 && f[3] >= mx * .4 && f[5] >= .5 && f[1] > .005 && f[1] + f[3] < .995; }).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
     if (!js.length) return;
     box.innerHTML = js.map(j => { const f = m.faces[j], k = faceOwner(it, f.slice(1, 5)), p = people[k];
       return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden><b>Who is this?</b><button type="button" data-vf-me>It's me</button><button type="button" data-vf-other>Someone I know</button></div>`;
@@ -723,7 +723,7 @@
     if (m) { const claim = new Map(); people.forEach(pp => { if (!pp.name || pp.name === 'Together' || !pp.items || (pp.key || 'p:' + pp.name) === mbKey) return; pp.items.forEach(i => claim.set(i, (claim.get(i) || 0) + 1)); });
       mbAll = mbAll.filter(i => { const c = claim.get(i) || 0; return !c || c < (m.byImg.get(items[i].id) || []).length; });
       const wk = mbKey.startsWith('p:') ? 'me' : mbKey;
-      mbAll = mbAll.filter(i => { const w = mbW.get(`${wk}:${items[i].id}`) ?? mbW.get(`me:${items[i].id}`); if (w == null) return true; const mx = Math.max(...(m.byImg.get(items[i].id) || []).map(j => m.faces[j][3])); return w >= mx * .55; }); }
+      mbAll = mbAll.filter(i => { const w = mbW.get(`${wk}:${items[i].id}`) ?? mbW.get(`me:${items[i].id}`); if (w == null) return true; const mx = Math.max(...(m.byImg.get(items[i].id) || []).map(j => m.faces[j][3])); return w >= mx * .4; }); }
     if (!mbAll.length) { box.hidden = true; return; }
     $('#maybe-row').innerHTML = ''; mbMore(); box.hidden = false;
   }
