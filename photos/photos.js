@@ -59,7 +59,8 @@
     const rv = mock ? null : await fetch('review.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
     if (rv?.people) {
       const pos = new Map(items.map(it => [it.id, it.i]));
-      const pick = p => p.rows.filter(r => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; }).map(r => pos.get(r[0])).filter(i => i != null);
+      const pick = p => { const have = new Set(p.rows.map(r => r[0])), add = Object.keys(sort).filter(k => k.startsWith(`pp:${p.key}:`) && sort[k] === 'yes').map(k => k.slice(p.key.length + 4)).filter(id => !have.has(id));
+        return p.rows.filter(r => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; }).map(r => r[0]).concat(add).map(id => pos.get(id)).filter(i => i != null); };
       const unsure = p => p.rows.filter(r => !r[2] && !sort[`pp:${p.key}:${r[0]}`]).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide);
       for (const p of rv.people) {
         const L = pick(p);
