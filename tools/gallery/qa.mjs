@@ -2,6 +2,26 @@
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+// demo:<fileId> → screenshots of the face flow in the open photo on the LIVE album (desktop + phone)
+if ((process.env.URL || '').startsWith('demo:')) {
+  const { chromium, devices } = await import('playwright');
+  const id = process.env.URL.slice(5), L = 'https://pulkitvarsha.haritt.com/photos/';
+  const b = await chromium.launch();
+  for (const [tag, opts] of [['d', { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 }], ['m', { ...devices['iPhone 13'], deviceScaleFactor: 2 }]]) {
+    const ctx = await b.newContext(opts), p = await ctx.newPage();
+    p.on('pageerror', e => console.log('PAGEERR ' + e.message));
+    const out = async n => { const s = (await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64'); console.log('PIC-BEGIN ' + tag + '-' + n); for (let i = 0; i < s.length; i += 8000) console.log(s.slice(i, i + 8000)); console.log('PIC-END'); };
+    await p.goto(L + '#p=' + id, { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(7000);
+    await out('1-photo');
+    await p.locator('.vf.new').first().click().catch(e => console.log('NOFACE ' + e.message)); await p.waitForTimeout(800); await out('2-ask');
+    await p.locator('[data-vf-me]').click().catch(() => {}); await p.waitForFunction(() => document.querySelector('#mine'), null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(5000);
+    await p.evaluate(() => document.querySelector('#mine')?.scrollIntoView()); await p.waitForTimeout(3000); await out('3-photos');
+    await p.locator('[data-name-open]').click().catch(() => {}); await p.waitForTimeout(600); await p.fill('#name-in', 'Rahul').catch(() => {}); await out('4-name');
+    await p.evaluate(() => document.querySelector('#maybe:not([hidden])')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(2500); await out('5-maybe');
+    await ctx.close();
+  }
+  process.exit(0);
+}
 // shots → phone screenshots of the LIVE album for the case study (PIC-BEGIN <name>)
 if ((process.env.URL || '') === 'shots') {
   const { chromium, devices } = await import('playwright'); const path = await import('node:path');
