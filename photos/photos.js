@@ -209,7 +209,7 @@
     $('#sections').innerHTML = list.map(o => {
       const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p'), hasMore = pics.length > o.best.length;
       return `<section class="occasion" id="${o.id}" data-tab="${pics.length ? 'photos' : 'videos'}"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''} aria-labelledby="h-${o.id}">
-        <div class="banner"><div class="banner-in${art?.occ?.[o.id] ? ' art' : ''}"><span class="bg${cv.ph ? ' ph' : ''}" style="${art?.occ?.[o.id] ? `--bd:url('${artUrl(art.occ[o.id].banner)}');--bm:url('${artUrl(art.occ[o.id].bannerM)}')` : bgOf(cv, 1920)}"></span>
+        <div class="banner"><div class="banner-in${art?.occ?.[o.id] ? ' art' : ''}"><span class="bg${cv.ph ? ' ph' : ''}" data-lz="${art?.occ?.[o.id] ? `--bd:url('${artUrl(art.occ[o.id].banner)}');--bm:url('${artUrl(art.occ[o.id].bannerM)}')` : bgOf(cv, 1920)}"></span>
           <div class="banner-t"><h2 id="h-${o.id}">${esc(o.name)}</h2><p>${esc(o.line || '')}</p>
           <div class="banner-btns">${pics.length ? `<button class="btn glass" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Slideshow</button><button class="btn glass" type="button" data-dl-occ="${o.id}"><svg><use href="#i-down"/></svg>Download</button>` : ''}</div></div></div></div>
         <div class="chapter-body">
@@ -226,7 +226,7 @@
           <div class="all-wrap" data-allwrap="${o.id}"><div class="grid" data-grid="${o.id}"></div></div>` : ''}
           <p class="occ-empty" hidden>No ${esc(o.name)} photos here.</p>
         </div></section>`;
-    }).join('');
+    }).join(''); $$('#sections [data-lz]').forEach(el => lzIO.observe(el));
 
     const rank = p => { const n = p.name || ''; return /mom|mummy|mother/i.test(n) ? 0 : /dad|papa|father/i.test(n) ? 1 : /aman/i.test(n) ? 2 : /bhabhi/i.test(n) ? 3 : p.name ? 4 : 5; };
     const main0 = people.filter(p => p.name && !p.fam), fam = people.filter(p => !p.name || p.fam).sort((a, b) => rank(a) - rank(b) || b.items.length - a.items.length);
@@ -333,6 +333,8 @@
     if (t === 'all' || t === 'photos') expand(sec.id);
   }
   // Fill each section's full grid only when it comes near the screen (keeps the first load fast).
+  // Section banners load only when the guest scrolls near them (first open stays light).
+  const lzIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const el = e.target; el.style.cssText += ';' + el.dataset.lz; el.removeAttribute('data-lz'); lzIO.unobserve(el); } }), { rootMargin: '1200px 0px' });
   const lazyIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const s = e.target; if (s.dataset.tab === 'all' || s.dataset.tab === 'photos') expand(s.id); lazyIO.unobserve(s); } }), { rootMargin: '600px 0px' });
 
   // ---------- Filter views (person, selfie, favourites) ----------
@@ -628,6 +630,9 @@
   let warmP = null;
   const warm = () => arcOn && !mock && (warmP ||= (async () => { if (!window.Arc) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = SH + 'arc.js?v=2'; sc.onload = ok; sc.onerror = no; document.head.append(sc); }); await Promise.all([Arc.load(f => warmF = f), arcPrints()]); })().catch(e => { warmP = null; throw e; }));
   let warmF = 0;
+  // On a good connection, get the face check ready quietly once the album has loaded, so a selfie later takes seconds.
+  const autoWarm = (n = 0) => { const c = navigator.connection; if (c && (c.saveData || !/4g/.test(c.effectiveType || '4g'))) return; if (!arcOn) return n < 3 && setTimeout(() => autoWarm(n + 1), 4000); warm()?.catch?.(() => {}); };
+  addEventListener('load', () => setTimeout(autoWarm, 4000), { once: true });
   const openSheet = () => { sheet.hidden = false; lock(); warm()?.catch?.(() => {}); camStart(); };
   const closeSheet = () => { camStop(); if (sheet.hidden) return; sheet.hidden = true; unlock(); };
   const note = (t, p) => { $('#scan-note').textContent = t; if (p != null) $('#scan-bar').style.width = p + '%'; };
