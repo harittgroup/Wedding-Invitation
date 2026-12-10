@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Check family photos · Pulkit &amp; Varsha</title>
+<link rel="icon" href="../../art/flame-mark.png">
+<style>
+@font-face{font-family:Cormorant;src:url(../../fonts/cormorant-garamond-latin-500-normal.woff2)}
+:root{--wine:#7a1a2c;--gold:#b98f3e;--ivory:#f8edd6;--ink:#2b1a14;--line:#e6d6b4;--muted:#7d6553}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ivory);color:var(--ink);font:15px/1.45 Montserrat,system-ui,-apple-system,Segoe UI,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#fbf4e4f2;border-bottom:1px solid var(--line);padding:12px 16px 0}
+.hd{max-width:1180px;margin:auto;display:flex;gap:12px;align-items:center}
+h1{font:500 26px/1 Cormorant,Georgia,serif;color:var(--wine);margin:0}
+.state{margin-left:auto;font-size:13px;font-weight:600;color:var(--muted)}.state.ok{color:#2f7a3d}.state.err{color:#b3261e}
+.tabs{max-width:1180px;margin:10px auto 0;display:flex;gap:4px;overflow-x:auto}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px;font:600 14px Montserrat,system-ui,sans-serif;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer}
+.tabs button.on{color:var(--wine);border-color:var(--wine)}
+.tabs b{font-weight:600;opacity:.7;margin-left:4px}
+main{max-width:1180px;margin:auto;padding:6px 16px 90px}
+.help{color:var(--muted);margin:16px 0 4px;font-size:14px}
+h2{font:600 13px Montserrat,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.f{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;background:#eadfca no-repeat;cursor:pointer;overflow:hidden;opacity:.38;filter:grayscale(.7);transition:opacity .2s,filter .2s,box-shadow .2s}
+.f.on{opacity:1;filter:none;box-shadow:0 0 0 3px var(--gold)}
+.f.on::after{content:"✓";position:absolute;top:5px;left:5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#fff;font:700 13px system-ui}
+.f .z{position:absolute;right:4px;bottom:4px;width:26px;height:26px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;font-size:13px}
+.lock{max-width:440px;margin:18vh auto;text-align:center;padding:0 20px}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog img{max-width:96vw;max-height:94vh;display:block;border-radius:8px}
+dialog::backdrop{background:#120609e6}
+</style>
+</head>
+<body>
+<header><div class="hd"><h1>Check family photos</h1><span class="state" id="state"></span></div><div class="tabs" id="tabs"></div></header>
+<main id="main"></main>
+<dialog id="big"><img alt=""></dialog>
+<script>
+(async () => {
+  const EDGE = 'https://media.haritt.com', $ = s => document.querySelector(s);
+  const hk = (location.hash.match(/k=([\w-]+)/) || [])[1];
+  if (hk) { localStorage.setItem('pv-sort-key', hk); history.replaceState(null, '', location.pathname); }
+  const KEY = localStorage.getItem('pv-sort-key');
+  if (!KEY) { $('#main').innerHTML = '<div class="lock"><h2>Open this page from your link</h2><p>This page only works from the owner link.</p></div>'; return; }
+  const [rv, sort, idx] = await Promise.all([fetch('../review.json', { cache: 'no-cache' }).then(r => r.json()), fetch(EDGE + '/sort', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('../index.json', { cache: 'no-cache' }).then(r => r.json())]);
+  const dim = Object.fromEntries(idx.items.filter(Boolean).map(it => [it.id, [it.w || 4, it.h || 3]]));
+  const hidden = id => sort[id] === 'hide';
+  const isOn = (p, r) => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; };
+  let cur = 0;
+  const count = p => p.rows.filter(r => !hidden(r[0]) && isOn(p, r)).length;
+  function tabs() { $('#tabs').innerHTML = rv.people.map((p, k) => `<button type="button" data-t="${k}" class="${k === cur ? 'on' : ''}">${p.name}<b>${count(p)}</b></button>`).join(''); }
+  function face(r) {
+    const [id, , , x, y, w, h] = r, [W, H] = dim[id] || [4, 3], T = 100;
+    const side = Math.min(Math.max(w * W, h * H) * 1.9, W, H), cx = (x + w / 2) * W, cy = (y + h / 2) * H;
+    const l = Math.max(0, Math.min(W - side, cx - side / 2)), t = Math.max(0, Math.min(H - side, cy - side / 2));
+    return `background-image:url(${EDGE}/img/${id}/w640);background-size:${(W / side * 100).toFixed(1)}% auto;background-position:${(W === side ? 0 : l / (W - side) * 100).toFixed(1)}% ${(H === side ? 0 : t / (H - side) * 100).toFixed(1)}%`;
+  }
+  const tile = (p, r) => `<button class="f${isOn(p, r) ? ' on' : ''}" type="button" data-id="${r[0]}" data-s="" data-bg="${face(r).replace(/"/g, '')}" aria-pressed="${isOn(p, r)}"><span class="z" data-z="${r[0]}" title="See full photo">⤢</span></button>`;
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.setAttribute('style', e.target.dataset.bg); io.unobserve(e.target); } }), { rootMargin: '400px' });
+  function show() {
+    const p = rv.people[cur], rows = p.rows.filter(r => !hidden(r[0]));
+    const ai = rows.filter(r => r[2]), may = rows.filter(r => !r[2]);
+    $('#main').innerHTML = `<p class="help">These are the photos the AI thinks are <b>${p.name}</b>. Tap a face to remove it if it is someone else. Least sure ones are first. Saves by itself.</p>
+      <h2>AI picked · ${ai.length}</h2><div class="grid">${ai.map(r => tile(p, r)).join('')}</div>
+      ${may.length ? `<h2>Maybe ${p.name} · tap to add</h2><div class="grid">${may.map(r => tile(p, r)).join('')}</div>` : ''}`;
+    document.querySelectorAll('.f').forEach(b => io.observe(b)); tabs();
+  }
+  const st = (t, c) => { const e = $('#state'); e.textContent = t; e.className = 'state ' + (c || ''); };
+  let pend = {}, tm;
+  function queue(k, v) { pend[k] = v; clearTimeout(tm); st('Saving…'); tm = setTimeout(flush, 700); }
+  async function flush() {
+    const set = pend; pend = {};
+    try { const r = await fetch(EDGE + '/sort', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY, set }) }); const j = await r.json(); if (!j.ok) throw new Error(j.error); st('Saved', 'ok'); }
+    catch (e) { Object.assign(pend, set); st('Not saved. ' + (e.message || 'Check internet.'), 'err'); }
+  }
+  $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { cur = +b.dataset.t; show(); scrollTo(0, 0); } };
+  $('#main').onclick = e => {
+    const z = e.target.closest('[data-z]'); if (z) { const d = $('#big'); d.querySelector('img').src = `${EDGE}/img/${z.dataset.z}/w1400`; d.showModal(); return; }
+    const b = e.target.closest('.f'); if (!b) return;
+    const p = rv.people[cur], r = p.rows.find(x => x[0] === b.dataset.id), on = !b.classList.contains('on');
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    const k = `pp:${p.key}:${r[0]}`, v = on === !!r[2] ? null : (on ? 'yes' : 'no');
+    if (v) sort[k] = v; else delete sort[k];
+    queue(k, v); tabs();
+  };
+  $('#big').onclick = () => $('#big').close();
+  addEventListener('beforeunload', e => { if (Object.keys(pend).length) { flush(); } });
+  show();
+})();
+</script>
+</body>
+</html>

@@ -36,8 +36,9 @@
       people = d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
       hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
+    let sort = {};
     if (!mock) {
-      const sort = await fetch(`${EDGE}/sort`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+      sort = await fetch(`${EDGE}/sort`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
       items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || (!it.pick && it.nsfw) || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
       fillTimes(items);
       items.forEach(it => { if (!it.pick && it.t && (G.skip || []).some(([a, b]) => it.t >= a && it.t < b)) it.hide = true; });
@@ -52,6 +53,20 @@
       const by = Object.fromEntries(art.faces.map(f => [f.key, f])), keys = ['groom', 'bride', 'both'];
       people.forEach((p, k) => { const f = by[keys[k]]; if (f) p.art = f.img; });
       art.faces.filter(f => !keys.includes(f.key)).forEach(f => people.push({ items: f.items, art: f.img, name: f.name || '', fam: !!f.fam || !f.name }));
+    }
+    // Family faces checked by the owner (photos/review/): AI list, minus faces he removed, plus faces he added.
+    const rv = mock ? null : await fetch('review.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (rv?.people) {
+      const pos = new Map(items.map(it => [it.id, it.i]));
+      const pick = p => p.rows.filter(r => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; }).map(r => pos.get(r[0])).filter(i => i != null);
+      for (const p of rv.people) {
+        const L = pick(p);
+        if (p.key === 'pulkit' && people[0]) people[0].items = L;
+        else if (p.key === 'varsha' && people[1]) people[1].items = L;
+        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, name: p.name, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+      }
+      const tg = people.find(p => p.name === 'Together');
+      if (tg && people[0] && people[1]) { const s2 = new Set(people[1].items); tg.items = people[0].items.filter(i => s2.has(i)); }
     }
     people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
     occs.forEach(o => o.best = pickBest(o));
