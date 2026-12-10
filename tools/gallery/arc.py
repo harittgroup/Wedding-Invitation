@@ -21,12 +21,15 @@ rec = get_model(f'{ROOT}/models/w600k_mbf.onnx'); rec.prepare(ctx_id=-1)
 ga = get_model(f'{MODELS}/genderage.onnx'); ga.prepare(ctx_id=-1)
 
 # ---------- cache ----------
-cache = {}
+# Saved faces keep their numbers (review.py seeds and saved picks point at them): new faces are only ever added at the end.
+cache, old_faces_arr, old_prints = {}, [], None
 try:
     meta = json.load(open(f'{ROOT}/arc.json')); raw = np.fromfile(f'{ROOT}/arc.bin', dtype=np.int8).reshape(-1, 512)
     for k, (pi, x, y, w, h, s, g) in enumerate(meta['faces']):
         cache.setdefault(meta['ids'][pi], []).append(([x, y, w, h, s, g], raw[k]))
     for pid in meta.get('none', []): cache.setdefault(pid, [])
+    keep = [k for k, f in enumerate(meta['faces']) if meta['ids'][f[0]] in {it['id'] for it in items}]
+    old_faces_arr = [[meta['ids'][meta['faces'][k][0]], *meta['faces'][k][1:]] for k in keep]; old_prints = raw[keep]
     print(f'cache: {len(cache)} photos')
 except Exception as e:
     print('no cache', e)
@@ -42,33 +45,55 @@ def fetch(pid):
             time.sleep(2 + i * 3)
     return None
 
+new = []  # (pid, box, print) found in this run
+
+def scan(im, d):
+    H, W = im.shape[:2]; out = []
+    bb, kk = d.detect(im, max_num=0)
+    for b, k in zip(bb, kk):
+        f = Face(bbox=b[:4], kps=k, det_score=b[4])
+        rec.get(im, f); ga.get(im, f)
+        e = np.clip(np.round(f.normed_embedding * SCALE), -127, 127).astype(np.int8)
+        out.append(([round(float(b[0]) / W, 4), round(float(b[1]) / H, 4), round(float(b[2] - b[0]) / W, 4), round(float(b[3] - b[1]) / H, 4), round(float(b[4]), 3), int(f.gender)], e))
+    return out
+
+def iou4(a, b):
+    x = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])); y = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+    return x * y / (a[2] * a[3] + b[2] * b[3] - x * y or 1)
+
+# Close-ups: at 1024 the detector misses faces that fill most of the photo (e.g. a child's face up close).
+# BIG=1 looks at every photo again at a small size and adds only faces that were not found before.
+if os.environ.get('BIG'):
+    big = get_model(f'{MODELS}/det_10g.onnx'); big.prepare(ctx_id=-1, input_size=(448, 448), det_thresh=0.6)
+    allp = [it['id'] for it in items if it['id'] in cache]; t0 = time.time(); added = 0
+    with ThreadPoolExecutor(8) as pool:
+        for n, (pid, im) in enumerate(zip(allp, pool.map(fetch, allp))):
+            if im is None: continue
+            have = [b for b, _ in cache[pid]]
+            for box, e in scan(im, big):
+                if box[2] < 0.12 or any(iou4(box, h) > 0.3 for h in have): continue
+                new.append((pid, box, e)); have.append(box); added += 1
+            if n % 200 == 0: print(f'big {n}/{len(allp)} +{added} {time.time() - t0:.0f}s', flush=True)
+    print(f'big faces added: {added}')
+
 todo = [it['id'] for it in items if it['id'] not in cache]
 print(f'to scan: {len(todo)} of {len(items)}')
 t0 = time.time()
 with ThreadPoolExecutor(8) as pool:
     for n, (pid, im) in enumerate(zip(todo, pool.map(fetch, todo))):
         if im is None: print('skip', pid); continue
-        H, W = im.shape[:2]
-        bb, kk = det.detect(im, max_num=0)
-        out = []
-        for b, k in zip(bb, kk):
-            f = Face(bbox=b[:4], kps=k, det_score=b[4])
-            rec.get(im, f); ga.get(im, f)
-            e = np.clip(np.round(f.normed_embedding * SCALE), -127, 127).astype(np.int8)
-            box = [round(float(b[0]) / W, 4), round(float(b[1]) / H, 4), round(float(b[2] - b[0]) / W, 4), round(float(b[3] - b[1]) / H, 4), round(float(b[4]), 3), int(f.gender)]
-            out.append((box, e))
+        out = scan(im, det)
+        new += [(pid, b, e) for b, e in out]
         cache[pid] = out
         if n % 100 == 0: print(f'{n}/{len(todo)} {time.time() - t0:.0f}s', flush=True)
 
 # ---------- save prints ----------
 ids = [it['id'] for it in items]
 pos = {pid: i for i, pid in enumerate(ids)}
-faces, prints, none = [], [], []
-for pid in ids:
-    fl = cache.get(pid)
-    if fl is None: continue
-    if not fl: none.append(pid)
-    for box, e in fl: faces.append([pos[pid], *box]); prints.append(e)
+faces = [[pos[f[0]], *f[1:]] for f in old_faces_arr]; prints = list(old_prints) if old_prints is not None else []
+faces += [[pos[pid], *box] for pid, box, e in new if pid in pos]; prints += [e for pid, box, e in new if pid in pos]
+seen = {ids[f[0]] for f in faces}
+none = [pid for pid in ids if pid in cache and pid not in seen]
 P = np.array(prints, dtype=np.int8).reshape(-1, 512)
 P.tofile(f'{ROOT}/arc.bin')
 json.dump({'v': int(time.time()), 'scale': SCALE, 'ids': ids, 'faces': faces, 'none': none}, open(f'{ROOT}/arc.json', 'w'), separators=(',', ':'))

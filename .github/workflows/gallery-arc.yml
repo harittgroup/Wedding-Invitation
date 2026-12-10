@@ -1,6 +1,11 @@
 name: Gallery face prints
 on:
   workflow_dispatch:
+    inputs:
+      big:
+        description: 'Look again for close-up faces in every photo (1)'
+        required: false
+        default: ''
   workflow_run:
     workflows: ["Index wedding photos"]
     types: [completed]
@@ -24,7 +29,7 @@ jobs:
           ls /tmp/buffalo_l
       - name: Face prints
         working-directory: tools/gallery
-        run: MODELS=/tmp/buffalo_l python arc.py ../../photos
+        run: MODELS=/tmp/buffalo_l BIG=${{ inputs.big }} python arc.py ../../photos
       - name: Save
         run: |
           git config user.name "HV Verse"; git config user.email "noreply@thehvverse.com"
