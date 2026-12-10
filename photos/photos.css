@@ -23,7 +23,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 body:not(.loading) .loader{opacity:0;visibility:hidden}
 .flame,.top-mark span{display:block;-webkit-mask:url(../art/hd-flame-gold.png) center/contain no-repeat;mask:url(../art/hd-flame-gold.png) center/contain no-repeat;background:linear-gradient(115deg,#a07a34 0%,#c9a55a 38%,#fff3cf 50%,#c9a55a 62%,#a07a34 100%) 0 0/300% 100%;animation:shine 3.2s ease-in-out infinite}
 .flame{width:40px;height:60px}
-.top-mark{position:fixed;top:max(18px,env(safe-area-inset-top));right:20px;z-index:30;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#1a0a0d55;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .4s}
+.top-mark{position:absolute;top:max(18px,env(safe-area-inset-top));right:20px;z-index:30;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#1a0a0d55;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .4s}
 .top-mark span{width:16px;height:24px;animation-duration:5s}
 .top-mark.light{opacity:0;pointer-events:none}
 .top-mark{transition:opacity .4s}
