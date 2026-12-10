@@ -42,6 +42,11 @@ h2{font:600 13px Montserrat,system-ui,sans-serif;letter-spacing:.12em;text-trans
 .wg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:12px}
 .wg button{border:0;background:none;cursor:pointer;font:600 12px Montserrat,system-ui,sans-serif;color:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px;border-radius:10px}
 .wg button:hover{background:#0000000d}.wg i{width:64px;height:64px;border-radius:50%;background:#eadfca no-repeat}
+#who .new{margin-top:14px;border-top:1px solid #0000000f;padding-top:12px}
+#who .nb{border:0;background:none;color:var(--wine);font:600 14px Montserrat,system-ui,sans-serif;cursor:pointer;padding:4px 0}
+#newf{display:flex;gap:8px}#newf input{flex:1;font:600 15px Montserrat,system-ui,sans-serif;border:1px solid #d8c39a;border-radius:8px;padding:8px 10px;background:#fffdf8}
+#newf .ok{border:0;border-radius:999px;padding:8px 16px;background:var(--wine);color:#fff;font:600 13px Montserrat,system-ui,sans-serif;cursor:pointer}
+#newm{display:block;margin-top:6px;color:var(--muted);font-size:12px}
 #who .x{margin-top:14px;border:0;background:none;color:var(--muted);font:600 13px Montserrat,system-ui,sans-serif;cursor:pointer}
 dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
 dialog img{max-width:96vw;max-height:94vh;display:block;border-radius:8px}
@@ -74,7 +79,7 @@ dialog::backdrop{background:#120609e6}
   const best = p => p.rows.filter(r => r[2]).sort((a, c) => c[1] - a[1])[0] || p.rows[0];
   let cur = 0;
   const count = p => p.rows.filter(r => !hidden(r[0]) && isOn(p, r)).length;
-  function tabs() { $('#tabs').innerHTML = (NQ.queue.length || NQ.people.length ? `<button type="button" data-t="-1" class="${cur === -1 ? 'on' : ''}">Names from guests<b>${NQ.queue.length}</b></button>` : '') + rv.people.map((p, k) => `<button type="button" data-t="${k}" class="${k === cur ? 'on' : ''}">${p.guest ? `<i class="tf" style="${face(p.rows.filter(r => r[2]).sort((a, c) => c[1] - a[1])[0] || p.rows[0])}"></i>` : ''}${p.name}<b>${count(p)}</b></button>`).join(''); }
+  function tabs() { $('#tabs').innerHTML = (NQ.queue.length || NQ.people.length ? `<button type="button" data-t="-1" class="${cur === -1 ? 'on' : ''}">New people &amp; names<b>${NQ.queue.length}</b></button>` : '') + rv.people.map((p, k) => `<button type="button" data-t="${k}" class="${k === cur ? 'on' : ''}">${p.guest ? `<i class="tf" style="${face(p.rows.filter(r => r[2]).sort((a, c) => c[1] - a[1])[0] || p.rows[0])}"></i>` : ''}${p.name}<b>${count(p)}</b></button>`).join(''); }
   function face(r) {
     const [id, , , x, y, w, h] = r, [W, H] = dim[id] || [4, 3], T = 100;
     const side = Math.min(Math.max(w * W, h * H) * 1.9, W, H), cx = (x + w / 2) * W, cy = (y + h / 2) * H;
@@ -88,7 +93,7 @@ dialog::backdrop{background:#120609e6}
     const who = e => e.key ? `For: ${(rv.people.find(p => p.key === e.key) || {}).name || 'a face'}` : `${e.ids.length} photos`;
     $('#main').innerHTML = `<p class="help">Guests typed these names in the album. Fix the spelling if needed, then approve. Nothing shows until you approve.</p>
       ${NQ.queue.length ? NQ.queue.map(e => `<div class="nq" data-q="${e.id}"><i style="${qFace(e)}"></i><div><input value="${e.name.replace(/"/g, '&quot;')}" maxlength="30" aria-label="Name"><small>${who(e)}</small></div><button type="button" class="ok" data-ok>Approve</button><button type="button" class="no" data-no>Delete</button></div>`).join('') : '<p class="help">No new names.</p>'}
-      ${NQ.people.length ? `<h2>Approved guest faces · ${NQ.people.length}</h2>${NQ.people.map(v => `<div class="nq" data-v="${v.v}"><i style="${qFace(v)}"></i><div><b>${v.name.replace(/</g, '&lt;')}</b><small>${v.ids.length} photos</small></div><button type="button" class="no" data-del>Remove</button></div>`).join('')}` : ''}`;
+      ${NQ.people.length ? `<h2>Added people · ${NQ.people.length}</h2>${NQ.people.map(v => `<div class="nq" data-v="${v.v}"><i style="${qFace(v)}"></i><div><b>${v.name.replace(/</g, '&lt;')}</b><small>${v.ids.length} photos</small></div><button type="button" class="no" data-del>Remove</button></div>`).join('')}` : ''}`;
     tabs();
   }
   function show() {
@@ -124,10 +129,41 @@ dialog::backdrop{background:#120609e6}
       st('Saved', 'ok'); showNames();
     } catch (er) { btns.forEach(b => b.disabled = false); st('Not saved. ' + (er.message || ''), 'err'); }
   });
+  // Someone new: find every photo with a face like this one (same scoring as the album), save as a new person.
+  let ARC = null;
+  const arc = async () => ARC || (ARC = await Promise.all([fetch('../arc.json').then(r => r.json()), fetch('../arc.bin').then(r => r.arrayBuffer())]).then(([m, b]) => {
+    const P = new Int8Array(b), n = m.faces.length, N = new Float32Array(n * 512);
+    for (let j = 0; j < n; j++) { let s = 0; for (let k = 0; k < 512; k++) s += P[j * 512 + k] ** 2; s = Math.sqrt(s) || 1; for (let k = 0; k < 512; k++) N[j * 512 + k] = P[j * 512 + k] / s; }
+    return { m, N, n };
+  }));
+  const dot = (N, j, q) => { let d = 0; for (let k = 0, o = j * 512; k < 512; k++) d += N[o + k] * q[k]; return d; };
+  $('#newf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('#newn').value.trim().replace(/\s+/g, ' '), msg = $('#newm'), btn = e.target.querySelector('button');
+    if (name.length < 2) return $('#newn').focus();
+    btn.disabled = true; msg.textContent = 'Finding their photos…';
+    try {
+      const { m, N, n } = await arc(), p = rv.people[cur], r0 = p.rows.find(x => x[0] === moving), id = moving;
+      const img = m.ids.indexOf(id), fs = []; for (let j = 0; j < n; j++) if (m.faces[j][0] === img) fs.push(j);
+      if (!fs.length) throw new Error('No face found in this photo.');
+      const cx = r0 ? r0[3] + r0[5] / 2 : .5, cy = r0 ? r0[4] + r0[6] / 2 : .5;
+      const fj = r0 && r0[5] < 1 ? fs.sort((a, b) => Math.hypot(m.faces[a][1] + m.faces[a][3] / 2 - cx, m.faces[a][2] + m.faces[a][4] / 2 - cy) - Math.hypot(m.faces[b][1] + m.faces[b][3] / 2 - cx, m.faces[b][2] + m.faces[b][4] / 2 - cy))[0] : fs.sort((a, b) => m.faces[b][3] * m.faces[b][4] - m.faces[a][3] * m.faces[a][4])[0];
+      const q = N.subarray(fj * 512, fj * 512 + 512), sc = new Float32Array(n); for (let j = 0; j < n; j++) sc[j] = dot(N, j, q);
+      let seeds = []; for (let j = 0; j < n; j++) if (sc[j] >= .5) seeds.push(j); if (seeds.length < 3) { seeds = []; for (let j = 0; j < n; j++) if (sc[j] >= .42) seeds.push(j); }
+      const c = new Float32Array(512); for (const j of seeds) for (let k = 0; k < 512; k++) c[k] += N[j * 512 + k];
+      const cm = Math.hypot(...c) || 1; for (let k = 0; k < 512; k++) c[k] /= cm;
+      const ids = new Set([id]); for (let j = 0; j < n; j++) { const cs = dot(N, j, c); if (cs >= .55 || (sc[j] >= .42 && cs >= .45)) ids.add(m.ids[m.faces[j][0]]); }
+      const f = m.faces[fj], r = await nameApi({ add: { name, ids: [...ids], face: [id, f[1], f[2], f[3], f[4]] } });
+      if (!r.ok) throw new Error(r.error);
+      NQ = r; setK(`pp:${p.key}:${id}`, r0 && r0[8] === 'u' ? null : 'no'); if (r0 && r0[8] === 'u') p.rows = p.rows.filter(x => x !== r0);
+      $('#who').close(); show(); setTimeout(() => st(`Made ${name} with ${ids.size} photos`, 'ok'), 1200);
+    } catch (er) { msg.textContent = er.message || 'Could not save.'; }
+    btn.disabled = false;
+  });
   $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { cur = +b.dataset.t; show(); scrollTo(0, 0); } };
   $('#main').onclick = e => {
     const z = e.target.closest('[data-z]'); if (z) { const d = $('#big'); d.querySelector('img').src = `${EDGE}/img/${z.dataset.z}/w1400`; d.showModal(); return; }
-    const mv = e.target.closest('[data-mv]'); if (mv) { moving = mv.dataset.mv; const d = $('#who'); d.querySelector('.wg').innerHTML = rv.people.map((q, k) => k === cur ? '' : `<button type="button" data-to="${k}"><i style="${face(best(q))}"></i>${q.name}</button>`).join(''); d.showModal(); return; }
+    const mv = e.target.closest('[data-mv]'); if (mv) { moving = mv.dataset.mv; const d = $('#who'); d.querySelector('.wg').innerHTML = rv.people.map((q, k) => k === cur ? '' : `<button type="button" data-to="${k}"><i style="${face(best(q))}"></i>${q.name}</button>`).join(''); $('#newf').hidden = true; $('#newm').textContent = ''; $('[data-new]').hidden = false; d.showModal(); return; }
     const b = e.target.closest('.f'); if (!b) return;
     const p = rv.people[cur], r = p.rows.find(x => x[0] === b.dataset.id), on = !b.classList.contains('on');
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
@@ -156,12 +192,13 @@ dialog::backdrop{background:#120609e6}
       var n = group.length;
       d.close(); show(); st(n > 1 ? `Moved ${n} look-alike photos to ${q.name}` : `Moved to ${q.name}`, 'ok'); return;
     }
+    if (e.target.closest('[data-new]')) { $('[data-new]').hidden = true; $('#newf').hidden = false; $('#newn').focus(); return; }
     if (e.target === d || e.target.closest('.x')) d.close();
   };
   addEventListener('beforeunload', e => { if (Object.keys(pend).length) { flush(); } });
   show();
 })();
 </script>
-<dialog id="who"><h3>Who is this?</h3><p>Pick the right face. The photo moves there.</p><div class="wg"></div><button type="button" class="x">Cancel</button></dialog>
+<dialog id="who"><h3>Who is this?</h3><p>Pick the right face. The photo moves there.</p><div class="wg"></div><div class="new"><button type="button" class="nb" data-new>+ Someone new</button><form id="newf" hidden><input id="newn" maxlength="30" placeholder="Their name" aria-label="Name"><button type="submit" class="ok">Make</button></form><small id="newm"></small></div><button type="button" class="x">Cancel</button></dialog>
 </body>
 </html>
