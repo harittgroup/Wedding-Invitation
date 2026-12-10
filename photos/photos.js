@@ -468,8 +468,12 @@
   async function faceIs(k) {
     const it = list[idx], j = vfJ, p = people[k], ask = $('#vf-ask'); if (j == null || !p) return;
     try { const m = await arcMeta(), f = m.faces[j];
-      const r = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: p.name, ids: [it.id], face: [it.id, f[1], f[2], f[3], f[4]] }) }).then(r => r.json());
+      const data = { name: p.name, ids: [it.id], face: [it.id, f[1], f[2], f[3], f[4]] }, key = localStorage.getItem('pv-sort-key');
+      // The family owner (has the private key on this phone) adds it straight away; guests send it for the family to confirm.
+      const r = await fetch(EDGE + (key ? '/name/owner' : '/name') + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(key ? { key, add: data } : data) }).then(r => r.json()).catch(() => ({}));
+      if (!r.ok && key) { const g = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()); if (!g.ok) throw new Error(g.error); ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`; return; }
       if (!r.ok) throw new Error(r.error);
+      if (key) { if (!p.items.includes(it.i)) p.items.push(it.i); ask.innerHTML = `<b>Done. This photo is now in ${esc(p.name)}'s photos.</b>`; return; }
       ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`;
     } catch (er) { ask.innerHTML = `<b>${esc(er.message || 'Could not save. Check your internet.')}</b>`; }
   }
