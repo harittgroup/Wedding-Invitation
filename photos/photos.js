@@ -748,7 +748,7 @@
       const wk = mbKey.startsWith('p:') ? 'me' : mbKey;
       mbAll = mbAll.filter(i => { const w = mbW.get(`${wk}:${items[i].id}`) ?? mbW.get(`me:${items[i].id}`); if (w == null) return true; const mx = Math.max(...(m.byImg.get(items[i].id) || []).map(j => m.faces[j][3])); return w >= mx * .4; }); }
     if (!mbAll.length) { box.hidden = true; return; }
-    $('#maybe-row').innerHTML = ''; mbMore(); box.hidden = false;
+    $('#maybe-row').innerHTML = ''; mbMore(); box.classList.add('mini'); box.hidden = false;
   }
   // Best guesses first, a few at a time, with a clear count.
   function mbMore() {
@@ -757,7 +757,7 @@
     const left = mbAll.length - maybeSet.length, t = $('#maybe .maybe-t b');
     if (t) t.textContent = mbTitle;
     $('#maybe-n').textContent = mbAll.length > MB_PAGE ? `${maybeSet.length} of ${mbAll.length}` : String(mbAll.length);
-    const mo = $('#maybe-more'); if (mo) { mo.hidden = !left; mo.textContent = `${Math.min(left, MB_PAGE)} more`; }
+    const op = $('#maybe-open'); if (op) op.textContent = `See ${mbAll.length}`; const mo = $('#maybe-more'); if (mo) { mo.hidden = !left; mo.textContent = `${Math.min(left, MB_PAGE)} more`; }
     syncMaybe();
   }
   const syncMaybe = () => { const n = $$('#maybe-row .mb[aria-pressed="true"]').length; $('#maybe-add').disabled = !n; $('#maybe-add span').textContent = n ? `Add ${n}` : 'Add'; };
@@ -823,6 +823,7 @@
       const mb = e.target.closest('[data-mb]'); if (mb) { mb.setAttribute('aria-pressed', mb.getAttribute('aria-pressed') !== 'true'); return syncMaybe(); }
       if (e.target.closest('#maybe-more')) return mbMore();
       if (e.target.closest('#maybe-x')) { $('#maybe').hidden = true; return; }
+      if ($('#maybe.mini') && e.target.closest('.maybe-in')) { $('#maybe').classList.remove('mini'); return; }
       if (e.target.closest('#maybe-no')) { mbSave(maybeSet, []); $('#maybe').hidden = true; return; }
       if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []), pk = $$('#maybe-row .mb[aria-pressed="true"]').map(b => +b.dataset.mb); pk.forEach(i => set.add(i)); mbSave(maybeSet, pk); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace, foundWho || undefined); }
       if (e.target.closest('[data-sel-go]')) return selOn ? selEnd() : selStart();
@@ -833,7 +834,7 @@
       const t = e.target.closest('.tile'); if (t && t.classList.contains('stack')) return unstack(t);
       if (t) return open(items[+t.dataset.i]);
       const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
-      const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl(o.items, o.name + ' photos', linkFor('occ', o.id)); }
+      const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl((filtered || items).filter(i => i.occ === o), o.name + ' photos', linkFor('occ', o.id)); }
       const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
