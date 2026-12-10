@@ -94,6 +94,17 @@ if ((process.env.URL || '').startsWith('crops:')) {
   await new Promise(ok => process.stdout.write(t, ok)); process.exit(0);
 }
 // fetch:<id>,<id>  → print each photo (w1400 from the edge) as base64 between PIC-BEGIN <id> / PIC-END
+if ((process.env.URL || '').startsWith('again:')) {
+  const b = await chromium.launch(); for (const [name, o] of [['d', { viewport: { width: 1440, height: 900 } }], ['m', { ...devices['iPhone 13'] }]]) {
+    const p = await (await b.newContext(o)).newPage(); p.on('pageerror', e => console.log('PAGEERR ' + e.message));
+    await p.goto('https://pulkitvarsha.haritt.com/photos/', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(5000);
+    await p.evaluate(n => [...document.querySelectorAll('[data-person]')].find(b => (b.getAttribute('aria-label') || '').startsWith(n))?.click(), process.env.URL.slice(6)); await p.waitForTimeout(3000);
+    await p.click('[data-mine-again]').catch(e => console.log('NOBTN ' + e.message)); await p.waitForFunction(() => !document.querySelector('#mine-again-n')?.hidden, null, { timeout: 90000 }).catch(() => {});
+    console.log('AGAIN ' + name + ' ' + await p.evaluate(() => document.querySelector('#mine-again-n')?.innerText + ' | maybe ' + document.querySelectorAll('#maybe-row .mb').length));
+    await p.evaluate(() => document.querySelector('.mine-btns')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(1500);
+    console.log('SHEET-BEGIN'); console.log((await p.screenshot({ type: 'jpeg', quality: 70 })).toString('base64')); console.log('SHEET-END');
+  } process.exit(0);
+}
 if ((process.env.URL || '').startsWith('get:')) { for (const u of process.env.URL.slice(4).split(',')) { const r = await fetch(u, { headers: { Origin: 'https://pulkitvarsha.haritt.com' } }); console.log('GET ' + u + ' ' + r.status); console.log((await r.text()).slice(0, 60000)); } process.exit(0); }
 if ((process.env.URL || '').startsWith('fetch:')) {
   for (const id of process.env.URL.slice(6).split(',')) {
