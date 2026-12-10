@@ -55,10 +55,10 @@ const rng = '<div class="rng"><i></i><b></b><u></u></div>';
 ui.innerHTML = o === 'A' ? `<div class="bar"><button class="pp"><svg viewBox="0 0 24 24">${Pz}</svg></button><span class="t" id="c">0:00</span>${rng}<span class="t" id="d">0:00</span><button class="mute"><svg viewBox="0 0 24 24">${S}</svg></button></div>`
   : o === 'B' ? `<div class="line"><b id="lb"></b></div><button class="mute"><svg viewBox="0 0 24 24">${S}</svg></button><div class="flash" id="fl"><svg viewBox="0 0 24 24">${Pz}</svg></div><p class="hint">Tap to pause · swipe for next</p>`
   : `<button class="big" id="big"><svg viewBox="0 0 24 24">${P}</svg></button><div class="bar"><span class="t" id="c">0:00</span>${rng}<span class="t" id="d">0:00</span><button class="mute"><svg viewBox="0 0 24 24">${S}</svg></button></div>`;
-const tick = () => { const p = v.duration ? v.currentTime / v.duration : 0;
+const tick = () => { const demo = !v.duration; const p = demo ? .18 : v.currentTime / v.duration;
   document.querySelectorAll('.rng b').forEach(b => b.style.width = p * 100 + '%'); document.querySelectorAll('.rng u').forEach(u => u.style.left = p * 100 + '%');
   const lb = document.getElementById('lb'); if (lb) lb.style.width = p * 100 + '%';
-  const c = document.getElementById('c'), d = document.getElementById('d'); if (c) c.textContent = fmt(v.currentTime); if (d) d.textContent = fmt(v.duration || 0); requestAnimationFrame(tick); };
+  const c = document.getElementById('c'), d = document.getElementById('d'); if (c) c.textContent = demo ? '0:19' : fmt(v.currentTime); if (d) d.textContent = demo ? '1:45' : fmt(v.duration); requestAnimationFrame(tick); };
 tick();
 fetch('https://video.haritt.com/v/index.json').then(r => r.json()).then(j => { const id = new URLSearchParams(location.search).get('id') || j.ids[3] || j.ids[0];
   v.poster = `https://media.haritt.com/img/${id}/w1280`; v.src = `https://video.haritt.com/v/${id}.mp4`; v.currentTime = 0; v.play().catch(() => {});
