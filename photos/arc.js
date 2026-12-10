@@ -1,6 +1,7 @@
 // Face prints with ArcFace (InsightFace buffalo_s: SCRFD detector + MobileFaceNet), same models as the photo index.
 (() => {
-  const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+  // Engine and models come from our own server (cached for a year), never a third-party CDN that can be slow in India.
+  const ORT = new URL('ort/1.20.1/', document.currentScript?.src || location.href).href;
   const MODELS = new URL('models/', document.currentScript?.src || location.href).href;
   const TPL = [[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366], [41.5493, 92.3655], [70.7299, 92.2041]];
   let det = null, rec = null, ready = null;
