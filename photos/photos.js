@@ -174,7 +174,6 @@
     return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more"><i></i>${it.more + 1}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
   }
   const coverOf = o => items.find(it => it.id === o.cover) || o.best.find(it => it.r > 1.2) || o.best[0] || o.items[0];
-  const dayOf = o => { if (!o.from) return countLine(o); const d = new Date(o.from + ':00+05:30'); d.setHours(d.getHours() + 6); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' }) + ' · ' + countLine(o); };
   const countLine = o => { const p = o.items.filter(i => i.k === 'p').length, v = o.items.length - p; return [p && plural(p, 'photo'), v && plural(v, 'video')].filter(Boolean).join(' · '); };
 
   function render() {
@@ -210,9 +209,9 @@
     $('#sections').innerHTML = list.map(o => {
       const cv = coverOf(o), vids = o.items.filter(i => i.k === 'v'), pics = o.items.filter(i => i.k === 'p'), hasMore = pics.length > o.best.length;
       return `<section class="occasion" id="${o.id}" data-tab="${pics.length ? 'photos' : 'videos'}"${o.theme ? ` style="--deep:${o.theme.deep};--acc:${o.theme.acc};--tint:${o.theme.tint}"` : ''} aria-labelledby="h-${o.id}">
-        <div class="banner slim"><div class="slim-in"><span class="slim-n">${String(list.indexOf(o) + 1).padStart(2, '0')}<i>/${String(list.length).padStart(2, '0')}</i></span>
-          <div class="slim-t"><small>${esc(dayOf(o))}</small><h2 id="h-${o.id}">${esc(o.name)}</h2><p>${esc(o.line || '')}</p></div>
-          <div class="banner-btns">${pics.length ? `<button class="btn line" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Slideshow</button><button class="btn line" type="button" data-dl-occ="${o.id}"><svg><use href="#i-down"/></svg>Download</button>` : ''}</div></div></div>
+        <div class="banner"><div class="banner-in${art?.occ?.[o.id] ? ' art' : ''}"><span class="bg${cv.ph ? ' ph' : ''}" data-lz="${art?.occ?.[o.id] ? `--bd:url('${artUrl(art.occ[o.id].banner)}');--bm:url('${artUrl(art.occ[o.id].bannerM)}')` : bgOf(cv, 1920)}"></span>
+          <div class="banner-t"><h2 id="h-${o.id}">${esc(o.name)}</h2><p>${esc(o.line || '')}</p>
+          <div class="banner-btns">${pics.length ? `<button class="btn glass" type="button" data-show="${o.id}"><svg><use href="#i-play"/></svg>Slideshow</button><button class="btn glass" type="button" data-dl-occ="${o.id}"><svg><use href="#i-down"/></svg>Download</button>` : ''}</div></div></div></div>
         <div class="chapter-body">
           <div class="seg" role="tablist" aria-label="Show">
             ${pics.length ? `<button type="button" role="tab" data-tab="photos" aria-selected="true">Photos<small data-pc>${pics.length}</small></button>` : ''}
