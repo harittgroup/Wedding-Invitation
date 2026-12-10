@@ -823,3 +823,36 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 .vrng u{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff7e6;box-shadow:0 1px 4px #0008}
 .vmu{flex:none;width:34px;height:34px;border:0;background:none;color:#fff7e6;display:grid;place-items:center;cursor:pointer}
 .vmu.off{opacity:.5}
+
+/* People, grouped (Dec 10): compact rows by group, 2 rows max on laptop with Show all; one swipe row per group on phone */
+.fy2-in{align-items:start}
+.fy2-card{position:sticky;top:24px}
+.fy2 .people{display:block}
+.fy2-head{margin-bottom:6px}
+.pg{padding:16px 0 4px;border-top:1px solid #e6d3ac80}
+.pg:first-child{border-top:0;padding-top:4px}
+.pg h4{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font:600 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.pg h4 small{font-size:11px;letter-spacing:0;color:var(--muted);font-weight:500}
+.pg-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:16px 10px}
+.fy2 .pg .person .ring{width:68px;height:68px}
+.fy2 .pg .person b{margin-top:8px;font-size:12.5px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fy2 .pg .person small{font-size:11px}
+.fy2 .pg-c .person .ring{width:84px;height:84px}
+.fy2 .pg-c .person b{font-size:13.5px}
+.fy2 .pg .duo-badge{width:22px;height:22px}
+.pg:not(.open) .pg-row .person:nth-child(n+13){display:none}
+.pg-more{display:block;margin:12px auto 0;padding:7px 16px;border:1px solid #d9bf8a;border-radius:999px;background:none;font:600 12.5px/1 var(--sans);color:var(--wine);cursor:pointer}
+.pg-more:hover{background:#f3e6c8}
+@media (max-width:860px){
+  .fy2-card{position:relative;top:0}
+  .pg{padding:12px 0 2px}
+  .pg-row{display:flex;overflow-x:auto;gap:12px;margin:0 calc(-1 * var(--pad));padding:2px var(--pad) 8px;scroll-snap-type:x proximity;scrollbar-width:none}
+  .pg-row::-webkit-scrollbar{display:none}
+  .pg-row .person{flex:none;width:72px;scroll-snap-align:start}
+  .fy2 .pg .person .ring{width:62px;height:62px}
+  .fy2 .pg-c .person .ring{width:76px;height:76px}
+  .fy2 .pg-c .person{width:86px}
+  .fy2 .pg .person b{max-width:72px;font-size:12px}
+  .pg:not(.open) .pg-row .person:nth-child(n+13){display:flex}
+  .pg-more{display:none}
+}

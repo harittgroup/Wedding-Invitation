@@ -250,7 +250,10 @@
       const st = p.st = pStyle(p);
       return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) + ', ' : ''}${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
     };
-    $('#people').insertAdjacentHTML('beforeend', [...main0, ...fam].map(p => personHTML(p, people.indexOf(p))).join(''));
+    // Grouped like a family album: the couple, then family, then friends. Long groups show 2 rows with "Show all".
+    { const grp = (t, ps, cls) => ps.length ? `<div class="pg${cls ? ' ' + cls : ''}"><h4>${t}<small>${ps.length}</small></h4><div class="pg-row">${ps.map(p => personHTML(p, people.indexOf(p))).join('')}</div>${ps.length > 12 ? `<button type="button" class="pg-more" data-pg-more>Show all ${ps.length}</button>` : ''}</div>` : '';
+      const friends = fam.filter(p => p.name && fr(p.name) >= 0), family = fam.filter(p => !friends.includes(p));
+      $('#people').insertAdjacentHTML('beforeend', grp('The couple', main0, 'pg-c') + grp('Family', family) + grp('Friends', friends)); }
     { const fp = $('.fy2-people'); if (fp) fp.style.display = people.length ? '' : 'none'; }
     // Top stack: the couple's family first (groom, bride, groom's mom & dad, elder brother, bhabhi).
     const stack = $('#fy-stack'); if (stack) { const by = re => people.find(p => p.name && re.test(p.name)), fam6 = [people[0], people[1], by(/mom|mummy|maa\b|mother/i), by(/dad|papa|father/i), by(/aman/i), by(/bhabhi/i), by(/bh?ua/i)].filter((p, k, a) => p && a.indexOf(p) === k);
@@ -933,6 +936,7 @@
       const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; curP = pp; nameCtx = pp.key && !pp.name ? { key: pp.key, other: 1 } : null; mbKey = pp.key || 'p:' + (pp.name || p.dataset.person); foundSet = new Set([...pp.items, ...mbYes(mbKey)]); foundFace = p.querySelector('.ring').getAttribute('style'); foundWho = pp.name || 'Family'; showSet(foundSet, 'me', foundFace, foundWho); return showMaybe(pp.maybe || [], pp.name ? `Is this ${pp.name} too?` : ''); }
       if (e.target.closest('[data-name-open]')) { const box = $('#mine-name'); box.innerHTML = `<form class="mine-name-f" id="name-f"><input id="name-in" maxlength="30" autocomplete="name" placeholder="${nameCtx?.other ? 'Their name' : 'Your name'}" aria-label="Name"><button class="btn small wine" type="submit">Save</button></form><p class="mine-name-n">Everyone in the album will see this name.</p>`; $('#name-in').focus(); return; }
       if (e.target.closest('[data-mine-close]')) { clearFound(); return $('#find').scrollIntoView({ behavior: 'smooth' }); }
+      { const b = e.target.closest('[data-pg-more]'); if (b) { const g = b.closest('.pg'), o = g.classList.toggle('open'); b.textContent = o ? 'Show less' : `Show all ${g.querySelectorAll('.person').length}`; return; } }
       if (e.target.closest('[data-mine-dl]')) return $('#found-dl').click();
       if (e.target.closest('[data-mine-again]')) return checkAgain(e.target.closest('[data-mine-again]'));
       if (e.target.closest('[data-mine-play]')) { const ps = filtered.filter(i => i.k === 'p'); if (ps.length) { open(ps[0], ps); play(); } return; }
