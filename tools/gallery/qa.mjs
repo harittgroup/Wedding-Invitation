@@ -118,6 +118,7 @@ for (const [name, opts] of [['d', { viewport: { width: 1440, height: 1500 } }], 
     await p.setViewportSize(name === 'd' ? { width: 1440, height: 900 } : { width: 390, height: 844 });
     await p.goto(ID.startsWith('http') ? ID : 'http://localhost:8765' + ID, { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(4000);
     console.log('STACK ' + name + ' ' + await p.evaluate(() => JSON.stringify([...document.querySelectorAll('#fy-stack span')].map(s => s.getAttribute('style')))));
+    await p.waitForTimeout(8000); console.log('FACES ' + name + ' ' + await p.evaluate(() => JSON.stringify([...document.querySelectorAll('#v-faces .vf')].map(b => b.innerText))));
     console.log('PEOPLE ' + name + ' ' + await p.evaluate(() => JSON.stringify([...document.querySelectorAll('[data-person]')].map(b => [b.getAttribute('aria-label'), (b.querySelector('.ring')?.getAttribute('style') || '').slice(0, 160)]))));
     const H = await p.evaluate(() => document.body.scrollHeight), vh = name === 'd' ? 900 : 844;
     for (let y = 0; y < H && out.length < 40; y += vh * .9) { await p.evaluate(y => scrollTo(0, y), y); await p.waitForTimeout(2600); out.push(await p.screenshot({ type: 'jpeg', quality: 80 })); }
