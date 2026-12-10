@@ -35,7 +35,7 @@ for (const [tag, opts] of [['d', { viewport: { width: 1440, height: 900 }, devic
     await p.evaluate(() => document.querySelector('#maybe:not([hidden])')?.scrollIntoView({ block: 'center' })); await w(3000); await out('a4-maybe');
     if (await p.locator('#maybe-more:not([hidden])').count()) { await p.locator('#maybe-more').click(); await w(2500); await out('a5-more'); }
     log(`MAYBE ${tag} ${await p.evaluate(() => document.querySelector('#maybe-n')?.textContent)}`);
-    await p.locator('#found-clear').click().catch(() => {}); await w(800); });
+    await p.locator('#maybe-open').click().catch(() => {}); await w(1500); await out('a5-open'); await p.locator('#maybe-x').click().catch(() => {}); await p.locator('[data-mine-close]').first().click().catch(e => log('BACKERR ' + e.message)); await w(1500); log(`BACK ${tag} ${await p.evaluate(() => !document.querySelector('#mine'))}`); });
   await step('section', async () => { const id = await p.evaluate(() => document.querySelector('.occasion')?.id);
     await p.evaluate(i => document.getElementById(i).scrollIntoView(), id); await w(3500); await out('a6-section');
     await p.evaluate(() => scrollBy(0, innerHeight * .8)); await w(3500); await out('a7-grid');
@@ -44,15 +44,16 @@ for (const [tag, opts] of [['d', { viewport: { width: 1440, height: 900 }, devic
     const last = await p.evaluate(() => [...document.querySelectorAll('.occasion')].pop()?.id); await p.evaluate(i => document.getElementById(i).scrollIntoView(), last); await w(3500); await out('a9-last');
     await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await w(3000); await out('a10-footer'); });
   await step('viewer', async () => { await p.evaluate(() => document.querySelector('.occasion').scrollIntoView()); await w(1500); await p.evaluate(() => scrollBy(0, innerHeight * .6)); await w(2500);
-    await p.evaluate(() => [...document.querySelectorAll('.occasion .tile')].find(t => t.getBoundingClientRect().top > 60 && !t.classList.contains('v'))?.click()); await w(4500); await out('v1');
+    await p.locator('.occasion .tile:not(.v):visible').nth(4).click({ timeout: 8000 }); await w(4500); log(`VIEWER ${tag} ${await p.evaluate(() => !document.querySelector('#viewer').hidden)}`); await out('v1');
     if (tag === 'm') { await p.locator('#v-stage').tap({ position: { x: 190, y: 300 } }).catch(() => {}); await w(900); await out('v2-tap'); }
     const nf = await p.locator('.vf').count(); log(`FACES ${tag} ${nf}`);
-    if (nf) { await p.locator('.vf').first().click(); await w(900); await out('v3-face'); }
+    if (nf) { await p.locator('.vf').first().click({ force: true }); await w(900); await out('v3-face'); }
+    for (let k = 0; k < 6 && !(await p.locator('.vf').count()); k++) { await p.locator('#v-next').click({ force: true }).catch(() => {}); await w(2500); } log(`FACES2 ${tag} ${await p.locator('.vf').count()}`); if (await p.locator('.vf').count()) { if (tag === 'm') await p.locator('#v-stage').tap({ position: { x: 190, y: 300 } }).catch(() => {}); await w(700); await p.locator('.vf').first().click({ force: true }); await w(900); await out('v3-face'); }
     await p.locator('#v-next').click({ force: true }).catch(() => {}); await w(2500); await out('v4-next');
     await p.keyboard.press('Escape'); await w(900); });
   await step('select', async () => { const id = await p.evaluate(() => document.querySelector('.occasion').id);
     await p.evaluate(i => document.querySelector(`#${i} [data-sel-go]`)?.click(), id); await w(800);
-    await p.evaluate(i => [...document.querySelectorAll(`#${i} .tile`)].filter(t => t.getBoundingClientRect().top > 60).slice(0, 5).forEach(t => t.click()), id); await w(1200); await out('x1-select');
+    for (let k = 2; k < 7; k++) await p.locator(`#${id} .tile:not(.v):visible`).nth(k).click({ timeout: 5000 }).catch(e => log('SELCLICK ' + e.message.split('\n')[0])); await w(1200); await out('x1-select');
     log(`SEL ${tag} ${await p.evaluate(() => document.querySelector('#sel-n')?.textContent)}`);
     await p.locator('#sel-dl').click().catch(e => log('SELDL ' + e.message)); await w(1500); await out('x2-dl');
     await p.keyboard.press('Escape'); await w(500); await p.locator('[data-dl-close]').first().click().catch(() => {}); await p.locator('#sel-x').click().catch(() => {}); await w(600); });
