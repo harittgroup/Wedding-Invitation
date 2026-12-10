@@ -44,6 +44,28 @@ if ((process.env.URL || '').startsWith('arc:')) {
   }
   process.exit(0);
 }
+// crops:<j>,<j>,… → face-crop sheet (arc.json face indices) for auditing matches; 10 per row, numbered
+if ((process.env.URL || '').startsWith('crops:')) {
+  const root = path.resolve('../..');
+  const m = JSON.parse(fs.readFileSync(path.join(root, 'photos/arc.json'), 'utf8'));
+  const js = process.env.URL.slice(6).split(',').map(Number), S = 128, cols = 10, rows = Math.ceil(js.length / cols);
+  const comp = [];
+  await Promise.all(js.map(async (j, k) => {
+    try {
+      const f = m.faces[j], id = m.ids[f[0]];
+      const r = await fetch(`https://media.haritt.com/img/${id}/w800`).catch(() => null); if (!r?.ok) { console.log('MISS ' + k); return; }
+      const buf = Buffer.from(await r.arrayBuffer()); const md = await sharp(buf).metadata();
+      const W = md.width, H = md.height, cx = f[1] * W, cy = f[2] * H, s = Math.max(f[3] * W, f[4] * H) * 1.6;
+      const x = Math.max(0, Math.round(cx - s / 2)), y = Math.max(0, Math.round(cy - s / 2)), w = Math.max(2, Math.min(W - x, Math.round(s))), h = Math.max(2, Math.min(H - y, Math.round(s)));
+      const c = await sharp(buf).extract({ left: x, top: y, width: w, height: h }).resize(S, S, { fit: 'cover' }).jpeg().toBuffer();
+      const top = Math.floor(k / cols) * (S + 18), left = (k % cols) * S;
+      comp.push({ input: c, left, top }, { input: Buffer.from(`<svg width="${S}" height="18"><text x="3" y="14" font-size="14" font-family="sans-serif">${k}</text></svg>`), left, top: top + S });
+    } catch (e) { console.log('ERR ' + k + ' ' + e.message); }
+  }));
+  const out = await sharp({ create: { width: cols * S, height: rows * (S + 18), channels: 3, background: '#fff' } }).composite(comp).jpeg({ quality: 70 }).toBuffer();
+  const b = out.toString('base64'); console.log('PIC-BEGIN crops'); for (let i = 0; i < b.length; i += 8000) console.log(b.slice(i, i + 8000)); console.log('PIC-END');
+  process.exit(0);
+}
 // fetch:<id>,<id>  → print each photo (w1400 from the edge) as base64 between PIC-BEGIN <id> / PIC-END
 if ((process.env.URL || '').startsWith('fetch:')) {
   for (const id of process.env.URL.slice(6).split(',')) {
