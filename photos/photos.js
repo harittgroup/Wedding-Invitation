@@ -59,11 +59,12 @@
     if (rv?.people) {
       const pos = new Map(items.map(it => [it.id, it.i]));
       const pick = p => p.rows.filter(r => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; }).map(r => pos.get(r[0])).filter(i => i != null);
+      const unsure = p => p.rows.filter(r => !r[2] && !sort[`pp:${p.key}:${r[0]}`]).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide);
       for (const p of rv.people) {
         const L = pick(p);
-        if (p.key === 'pulkit' && people[0]) people[0].items = L;
-        else if (p.key === 'varsha' && people[1]) people[1].items = L;
-        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, name: p.name, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+        if (p.key === 'pulkit' && people[0]) { people[0].items = L; people[0].maybe = unsure(p); }
+        else if (p.key === 'varsha' && people[1]) { people[1].items = L; people[1].maybe = unsure(p); }
+        else if (L.length) { const b = p.rows.filter(r => r[2] && pos.has(r[0])).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
       }
       const tg = people.find(p => p.name === 'Together');
       if (tg && people[0] && people[1]) { const s2 = new Set(people[1].items); tg.items = people[0].items.filter(i => s2.has(i)); }
@@ -598,17 +599,18 @@
         if (v > (best.get(i) ?? -1)) best.set(i, v);
       }
       const hit = new Set(sure), maybe = [];
-      best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .42 : MAYBE)) maybe.push([v, i]); });
+      best.forEach((v, i) => { if (!hit.has(i) && v >= (cs ? .38 : MAYBE)) maybe.push([v, i]); });
       note('Done', 100);
       maybe.sort((a, b) => b[0] - a[0]);
       if (!hit.size && !maybe.length) return none('No photos found yet', 'Try a clearer selfie, or tap your face in the list instead.');
       closeSheet(); foundSet = hit; foundFace = faceStyle;
       if (hit.size) showSet(hit, 'me', faceStyle);
-      showMaybe(maybe.slice(0, 80).map(x => x[1]));
+      showMaybe(maybe.slice(0, 120).map(x => x[1]));
     } catch (e) { console.error(e); none('Something went wrong', 'Check your internet and try again.'); }
   }
-  function showMaybe(list) {
+  function showMaybe(list, title) {
     maybeSet = list; const box = $('#maybe'); if (!box) return;
+    const t = box.querySelector('.maybe-t b'); if (t) t.textContent = title || 'Are these you too?';
     if (!list.length) { box.hidden = true; return; }
     $('#maybe-row').innerHTML = list.map(i => `<button type="button" class="mb" data-mb="${i}" aria-pressed="false"><img src="${img(items[i].id, 320)}" alt="" loading="lazy"><i><svg><use href="#i-check"/></svg></i></button>`).join('');
     $('#maybe-n').textContent = list.length; box.hidden = false; syncMaybe();
@@ -676,7 +678,7 @@
       const jl = e.target.closest('.occ[data-id], .chapter'); if (jl) { e.preventDefault(); if (body.classList.contains('days-on')) hideDays(); return jumpTo(jl.dataset.id || jl.getAttribute('href').slice(1)); }
       const tb = e.target.closest('.seg [data-tab],[data-tab-go]'); if (tb) { const sec = tb.closest('.occasion'), t = tb.dataset.tab || tb.dataset.tabGo; setTab(sec, t); if (tb.dataset.tabGo) sec.querySelector('.seg').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       const al = e.target.closest('[data-all]'); if (al) { const id = al.dataset.all, w = $(`[data-allwrap="${id}"]`); expand(id); w.hidden = false; w.dataset.open = 1; al.parentElement.remove(); const bw = w.previousElementSibling; bw.remove(); return; }
-      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; return showSet(new Set(pp.items), 'me', p.querySelector('.ring').getAttribute('style'), pp.name || 'Family'); }
+      const p = e.target.closest('[data-person]'); if (p) { $$('.person').forEach(x => x.classList.toggle('on', x === p)); const pp = people[+p.dataset.person]; foundSet = new Set(pp.items); foundFace = p.querySelector('.ring').getAttribute('style'); showSet(foundSet, 'me', foundFace, pp.name || 'Family'); return showMaybe((pp.maybe || []).slice(0, 120), pp.name ? `Is this ${pp.name} too?` : ''); }
       if (e.target.closest('[data-mine-close]')) { clearFound(); return $('#find').scrollIntoView({ behavior: 'smooth' }); }
       if (e.target.closest('[data-mine-dl]')) return $('#found-dl').click();
       if (e.target.closest('[data-mine-play]')) { const ps = filtered.filter(i => i.k === 'p'); if (ps.length) { open(ps[0], ps); play(); } return; }
