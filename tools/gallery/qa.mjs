@@ -2,6 +2,7 @@
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+if ((process.env.URL || '') === 'full') { await import('./qa-full.mjs'); }
 if ((process.env.URL || '').startsWith('mail:')) {   // deliverability test: mail:<to> sends one album mail
   const r = await fetch('https://media.haritt.com/mail', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://pulkitvarsha.haritt.com' }, body: JSON.stringify({ to: process.env.URL.slice(5), url: 'https://pulkitvarsha.haritt.com/photos/#zip=occ:wedding', count: 633, label: 'Wedding photos', ok: false }) });
   console.log('MAIL', r.status, await r.text()); process.exit(0);
