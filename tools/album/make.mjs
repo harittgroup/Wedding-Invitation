@@ -49,6 +49,11 @@ async function page(G, cover) {
   if (!r.includes('window.ALBUM_SLUG =')) throw new Error('review template changed');
   await fs.mkdir(path.join(DIR, 'review'), { recursive: true });
   await fs.writeFile(path.join(DIR, 'review', 'index.html'), r);
+  let so = await fs.readFile(path.join(ROOT, 'photos', 'sort', 'index.html'), 'utf8');
+  so = so.replace(/<title>[^<]*<\/title>/, `<title>Sort photos · ${esc(title)}</title>`).replace('<script src="../data.js"></script>', `<script>window.ALBUM_SLUG = ${JSON.stringify(slug)};</script>\n<script src="../data.js"></script>`);
+  if (!so.includes('window.ALBUM_SLUG =')) throw new Error('sort template changed');
+  await fs.mkdir(path.join(DIR, 'sort'), { recursive: true });
+  await fs.writeFile(path.join(DIR, 'sort', 'index.html'), so);
   await fs.writeFile(path.join(DIR, 'sw.js'), "import '../photos/sw.js';\n");
 }
 

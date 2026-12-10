@@ -512,7 +512,7 @@
   let dlSet = [], dlLabel = '', dlLink = '';
   const dstep = s => D.querySelectorAll('[data-dstep]').forEach(el => el.hidden = el.dataset.dstep !== s);
   function openDl(set, label, link, fromMail) {
-    if (!fromMail && set.filter(i => i.k === 'p').length <= 3) return saveFew(set.filter(i => i.k === 'p'));
+    if (!fromMail && set.filter(i => i.k === 'p').length <= 1) return saveFew(set.filter(i => i.k === 'p'));
     dlSet = set.filter(i => i.k === 'p'); dlLabel = label; dlLink = link;
     const n = dlSet.length, mb = Math.round(dlSet.reduce((s, i) => s + (i.b || 4.5e6), 0) / 1e6);
     $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
@@ -565,7 +565,7 @@
     if (mock) { note.className = 'form-note'; note.textContent = 'Email links start working once the real photos are in.'; return; }
     btn.disabled = true; btn.querySelector('span').textContent = 'Sending…';
     try {
-      const r = await fetch(`${EDGE}/mail${Q}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel }) });
+      const r = await fetch(`${EDGE}/mail${Q}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel, ok: !!$('#dl-ok')?.checked }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.error || 'Could not send. Please try again.');
       $('#done-title').textContent = 'Check your email'; $('#done-text').textContent = `We sent the download link to ${to}. It can take a minute to arrive.`; dstep('done');
@@ -772,7 +772,7 @@
       if (e.target.closest('#maybe-add')) { const set = new Set(foundSet || []); $$('#maybe-row .mb[aria-pressed="true"]').forEach(b => set.add(+b.dataset.mb)); foundSet = set; $('#maybe').hidden = true; return showSet(set, 'me', foundFace); }
       if (e.target.closest('[data-sel-go]')) return selOn ? selEnd() : selStart();
       if (e.target.closest('#sel-x')) return selEnd();
-      if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return set.length <= 3 ? saveFew(set) : openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
+      if (e.target.closest('#sel-dl')) { const set = items.filter(i => picked.has(i.i)); return set.length <= 1 ? saveFew(set) : openDl(set, plural(set.length, 'chosen photo'), linkFor('ids', set.map(i => i.id).join('.'))); }
       if (selOn) { const st = e.target.closest('.tile'); if (st) { e.preventDefault(); if (pressed) { pressed = false; return; } return selToggle(+st.dataset.i); } }
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
       const t = e.target.closest('.tile'); if (t && t.classList.contains('stack')) return unstack(t);

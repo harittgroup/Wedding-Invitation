@@ -299,6 +299,8 @@ main{padding-bottom:20px}
 .mail-row input:focus{border-color:var(--wine);box-shadow:0 0 0 3px #7a1a2c1f}
 .mail-row input::placeholder{color:#9a8875}
 .mail-row .btn{flex:none;padding:0 18px}
+.mail-ok{display:flex;gap:9px;align-items:flex-start;margin-top:12px;font-size:12.5px;line-height:1.45;color:#7d6553;text-align:left;cursor:pointer}
+.mail-ok input{flex:none;width:17px;height:17px;margin:1px 0 0;accent-color:var(--wine)}
 .form-note{font-size:12.5px;margin-top:12px!important}
 .form-note.err{color:#a2122a}
 .scan-ring.ok{background:var(--wine);color:var(--cream)}

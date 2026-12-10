@@ -104,6 +104,8 @@ h2{font:500 28px/1.1 Cormorant,Georgia,serif;color:var(--wine);margin:40px 0 14p
     </form>
     <h2>Your albums</h2>
     <div id="list"><p class="empty">Loading…</p></div>
+    <h2>Guest emails</h2>
+    <div id="mails" class="card"><p class="empty">Loading…</p></div>
   </main>
 </div>
 <script>
@@ -140,7 +142,7 @@ h2{font:500 28px/1.1 Cormorant,Georgia,serif;color:var(--wine);margin:40px 0 14p
       <div class="al-u">${esc(url.replace('https://', ''))}</div>
       ${a.st === 'queued' || a.st === 'building' ? '<div class="bar"><i></i></div>' : ''}
       <div class="al-m">${esc(a.msg || '')}${a.n ? ` · ${a.n} photos and videos` : ''}</div>
-      <div class="acts">${live ? `<a class="btn line" href="${url}" target="_blank" rel="noopener">Open album</a><button class="btn line" data-copy="${url}">Copy link</button><a class="btn line" href="${url}review/" target="_blank" rel="noopener">Name faces</a><button class="btn line" data-secs>Rename sections</button>` : ''}<button class="btn line" data-again>Add new photos</button></div>
+      <div class="acts">${live ? `<a class="btn line" href="${url}" target="_blank" rel="noopener">Open album</a><button class="btn line" data-copy="${url}">Copy link</button><a class="btn line" href="${url}review/" target="_blank" rel="noopener">Name faces</a><a class="btn line" href="${url}sort/" target="_blank" rel="noopener">Hide or move photos</a><button class="btn line" data-secs>Rename sections</button>` : ''}<button class="btn line" data-again>Add new photos</button></div>
       ${open.has(a.slug) ? '<div class="secs" data-secbox><p class="empty">Loading…</p></div>' : ''}</div>`; }).join('') : '<p class="empty">No albums yet.</p>';
     open.forEach(s => secs(s));
     clearTimeout(timer); if (r.albums.some(a => a.st === 'queued' || a.st === 'building')) timer = setTimeout(load, 20000);
@@ -167,6 +169,18 @@ h2{font:500 28px/1.1 Cormorant,Georgia,serif;color:var(--wine);margin:40px 0 14p
     }
   };
   load();
+  // Emails guests typed to get their photos. "Yes" = they ticked "send me ideas from Haritt".
+  (async () => {
+    const r = await fetch(`${EDGE}/mails`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY }) }).then(r => r.json()).catch(() => ({}));
+    const L = (r.mails || []).slice().reverse(), box = $('#mails');
+    if (!L.length) { box.innerHTML = '<p class="empty">No emails yet. They appear here when guests ask for their photos by email.</p>'; return; }
+    const uniq = new Map(); L.forEach(m => { const o = uniq.get(m.to); if (!o) uniq.set(m.to, { ...m, times: 1 }); else { o.times++; o.ok = o.ok || m.ok; } });
+    const U = [...uniq.values()], yes = U.filter(m => m.ok).length;
+    box.innerHTML = `<p style="margin:0 0 12px"><b>${U.length}</b> people · <b>${yes}</b> said yes to hearing from Haritt <button class="btn line" id="csv" style="margin-left:8px">Download list</button></p>` +
+      U.slice(0, 60).map(m => `<div class="sec" style="grid-template-columns:1fr auto"><span style="color:var(--ink);word-break:break-all">${esc(m.to)}</span><span>${esc(m.a)} · ${m.ok ? 'Yes' : 'No'}</span></div>`).join('');
+    $('#csv').onclick = () => { const rows = [['email', 'album', 'agreed_to_updates', 'requests', 'last_request']].concat(U.map(m => [m.to, m.a, m.ok ? 'yes' : 'no', m.times, new Date(m.t).toISOString().slice(0, 10)]));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' })); a.download = 'guest-emails.csv'; a.click(); };
+  })();
 })();
 </script>
 </body>
