@@ -63,12 +63,13 @@
         return p.rows.filter(r => { const o = sort[`pp:${p.key}:${r[0]}`]; return o ? o === 'yes' : !!r[2]; }).map(r => r[0]).concat(add).map(id => pos.get(id)).filter(i => i != null); };
       const unsure = p => p.rows.filter(r => !r[2] && !sort[`pp:${p.key}:${r[0]}`]).sort((a, c) => c[1] - a[1]).map(r => pos.get(r[0])).filter(i => i != null && !items[i].hide);
       for (const p of rv.people) {
+        if (sort[`pn:${p.key}`]) p.name = sort[`pn:${p.key}`];
         const L = pick(p);
         if (p.guest) { const no = new Set(p.rows.filter(r => sort[`pp:${p.key}:${r[0]}`] === 'no').map(r => pos.get(r[0]))); if (p.rows.some(r => sort[`pp:${p.key}:${r[0]}`])) guests.push({ seeds: p.seeds, yes: L, no }); }
         // Same person as an older unnamed "Family" face? One face only: the checked list wins.
         const S = new Set(L); let m = -1, mo = .75;
         people.forEach((x, k) => { if (!x.art || !x.fam || x.checked || !L.length) return; const o = x.items.filter(i => S.has(i)).length / Math.min(x.items.length, L.length); if (o >= mo) { mo = o; m = k; } });
-        if (p.guest) { if (m >= 0) Object.assign(people[m], { items: L, maybe: unsure(p), checked: 1 }); continue; }
+        if (p.guest) { if (m >= 0) Object.assign(people[m], { items: L, maybe: unsure(p), checked: 1 }, sort[`pn:${p.key}`] ? { name: p.name } : {}); continue; }
         if (m >= 0 && !people[m].name && p.key !== 'pulkit' && p.key !== 'varsha') people.splice(m, 1);
         if (p.key === 'pulkit' && people[0]) { people[0].items = L; people[0].maybe = unsure(p); }
         else if (p.key === 'varsha' && people[1]) { people[1].items = L; people[1].maybe = unsure(p); }

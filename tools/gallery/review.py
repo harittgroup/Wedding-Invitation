@@ -10,6 +10,13 @@ SEEDS = {'pulkit': ('Pulkit', [3958]), 'varsha': ('Varsha', [3959]), 'mom': ('Mo
 # Guests with the most photos (face clusters, Dec 10). Owner checks their own; album uses the checks in selfie search only.
 GUESTS = [3903, 3894, 546, 1924, 375, 5195, 2382, 1633, 2174, 3919, 4244]
 for n, g in enumerate(GUESTS, 1): SEEDS[f'g{n}'] = (f'Guest {n}', [g])
+# Look-alike groups: faces this close are almost surely the same person. Moving one photo on the review page moves its group.
+G = -np.ones(len(F), int); lead = []
+for j in np.argsort([-f[3] * f[4] for f in F]):
+    if lead:
+        L = np.array(lead); sims = N[L] @ N[j]; k = int(np.argmax(sims))
+        if sims[k] >= .6: G[j] = k; continue
+    G[j] = len(lead); lead.append(j)
 out = {'v': 1, 'people': []}
 for key, (name, seeds) in SEEDS.items():
     q = N[seeds].mean(0); q /= np.linalg.norm(q); sc = N @ q
@@ -24,7 +31,7 @@ for key, (name, seeds) in SEEDS.items():
     rows = []
     for i, (val, j, o) in best.items():
         if o or val >= .38:
-            f = F[j]; rows.append([ids[i], round(val, 3), 1 if o else 0, round(f[1], 4), round(f[2], 4), round(f[3], 4), round(f[4], 4)])
+            f = F[j]; rows.append([ids[i], round(val, 3), 1 if o else 0, round(f[1], 4), round(f[2], 4), round(f[3], 4), round(f[4], 4), int(G[j])])
     rows.sort(key=lambda r: (-r[2], r[1]))  # AI picks first (least sure first), then maybe
     e = {'key': key, 'name': name, 'rows': rows}
     if key.startswith('g'): e['guest'] = 1; e['seeds'] = [int(j) for j in np.argsort(-sc)[:5]]
