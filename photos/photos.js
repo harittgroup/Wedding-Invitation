@@ -179,7 +179,7 @@
     const list = occs.filter(o => o.items.length);
     const shown = items.filter(i => !i.hide), photos = shown.filter(i => i.k === 'p').length, vids = shown.length - photos;
     $('#cover-date').textContent = [G.date, G.place].filter(Boolean).join(' · ');
-    $('#cel-sub').textContent = `${plural(photos, 'photo')}${vids ? ` and ${plural(vids, 'video')}` : ''} across ${list.length} celebrations.`;
+    $('#cel-sub').textContent = `${plural(photos, 'photo')}${vids ? ` and ${plural(vids, 'video')}` : ''} across ${list.length === 1 ? 'the day' : list.length + ' celebrations'}.`;
 
     const c = items.find(it => it.id === coverId) || coverOf(occs.find(o => o.id === 'wedding') || list[0]);
     const cov = $('#cover');
@@ -248,6 +248,7 @@
       return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) + ', ' : ''}${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
     };
     $('#people').insertAdjacentHTML('beforeend', [...main0, ...fam].map(p => personHTML(p, people.indexOf(p))).join(''));
+    { const fp = $('.fy2-people'); if (fp) fp.style.display = people.length ? '' : 'none'; }
     // Top stack: the couple's family first (groom, bride, groom's mom & dad, elder brother, bhabhi).
     const stack = $('#fy-stack'); if (stack) { const by = re => people.find(p => p.name && re.test(p.name)), fam6 = [people[0], people[1], by(/mom|mummy|maa\b|mother/i), by(/dad|papa|father/i), by(/aman/i), by(/bhabhi/i)].filter((p, k, a) => p && a.indexOf(p) === k);
       stack.innerHTML = fam6.map(p => `<span style="${pStyle(p)}"></span>`).join(''); }
