@@ -69,7 +69,12 @@
         // Same person as an older unnamed "Family" face? One face only: the checked list wins.
         const S = new Set(L); let m = -1, mo = .75;
         people.forEach((x, k) => { if (!x.art || !x.fam || x.checked || !L.length) return; const o = x.items.filter(i => S.has(i)).length / Math.min(x.items.length, L.length); if (o >= mo) { mo = o; m = k; } });
-        if (p.guest) { if (m >= 0) Object.assign(people[m], { items: L, maybe: unsure(p), checked: 1, key: p.key }, sort[`pn:${p.key}`] ? { name: p.name } : {}); continue; }
+        if (p.guest) {
+          if (m >= 0) Object.assign(people[m], { items: L, maybe: unsure(p), checked: 1, key: p.key }, sort[`pn:${p.key}`] ? { name: p.name } : {});
+          // Guests the owner named show in the face row too.
+          else if (sort[`pn:${p.key}`] && L.length) { const b = p.rows.filter(r => (r[2] || sort[`pp:${p.key}:${r[0]}`] === 'yes') && pos.has(r[0]) && sort[`pp:${p.key}:${r[0]}`] !== 'no' && r[5] < 1).sort((a, c) => c[1] - a[1])[0]; if (b) people.push({ items: L, maybe: unsure(p), name: p.name, key: p.key, fam: true, rep: [pos.get(b[0]), b[3], b[4], b[5], b[6]] }); }
+          continue;
+        }
         if (m >= 0 && !people[m].name && p.key !== 'pulkit' && p.key !== 'varsha') people.splice(m, 1);
         if (p.key === 'pulkit' && people[0]) { people[0].items = L; people[0].maybe = unsure(p); }
         else if (p.key === 'varsha' && people[1]) { people[1].items = L; people[1].maybe = unsure(p); }
