@@ -773,3 +773,12 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 .v-pick[aria-pressed="true"] svg{stroke:currentColor}
 
 .maybe-x{position:absolute;top:10px;right:10px;width:36px;height:36px;border:0;border-radius:50%;background:#f1e6cf;color:var(--wine);display:grid;place-items:center;cursor:pointer}.maybe-x svg{width:16px;height:16px}.maybe-t{padding-right:40px}
+
+.vf-pick{flex-basis:100%;margin-top:8px;text-align:center}
+.vf-pick>span{display:block;font:500 12.5px var(--sans);color:#d9c9a8;margin-bottom:8px}
+.vf-pick-row{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:0 4px 4px;justify-content:safe center}
+.vf-pick-row::-webkit-scrollbar{display:none}
+.vf-ask .vf-pick-row button{flex:none;border:0;padding:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:58px;color:#f3e9d6;font:600 11px/1.2 var(--sans)}
+.vf-pick-row i{width:44px;height:44px;border-radius:50%;background-color:#3a2a22;box-shadow:0 0 0 2px #c9a14e;display:block}
+.vf-pick-row span{max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vf-ask{flex-wrap:wrap}

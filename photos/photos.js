@@ -91,7 +91,7 @@
     }
     // Faces guests named themselves (approved by the owner).
     if (!mock) { const named = await fetch(EDGE + '/people' + Q, { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).catch(() => []); const pos = new Map(items.map(it => [it.id, it.i]));
-      for (const v of named) { const L = v.ids.map(id => pos.get(id)).filter(i => i != null), fi = pos.get(v.face?.[0]); if (L.length && fi != null) people.push({ items: L, name: v.name, key: v.v, fam: true, guestNamed: 1, rep: [fi, ...v.face.slice(1)] }); } }
+      for (const v of named) { const L = v.ids.map(id => pos.get(id)).filter(i => i != null), fi = pos.get(v.face?.[0]); if (!L.length || fi == null) continue; const same = people.find(p => p.name && p.name.toLowerCase() === String(v.name).toLowerCase()); if (same) { const S = new Set(same.items); L.forEach(i => S.has(i) || same.items.push(i)); continue; } people.push({ items: L, name: v.name, key: v.v, fam: true, guestNamed: 1, rep: [fi, ...v.face.slice(1)] }); } }
     people.forEach(p => p.items = p.items.filter(i => !items[i]?.hide));
     occs.forEach(o => o.best = pickBest(o));
   }
@@ -245,7 +245,7 @@
       return st;
     };
     const personHTML = (p, k) => {
-      const st = pStyle(p);
+      const st = p.st = pStyle(p);
       return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) + ', ' : ''}${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
     };
     $('#people').insertAdjacentHTML('beforeend', [...main0, ...fam].map(p => personHTML(p, people.indexOf(p))).join(''));
@@ -457,10 +457,22 @@
     const js = all.filter(j => { const f = m.faces[j]; return f[3] >= .035 && f[3] >= mx * .4 && f[5] >= .5 && f[1] > .005 && f[1] + f[3] < .995; }).sort((a, b) => m.faces[a][1] - m.faces[b][1]).slice(0, 10);
     if (!js.length) return;
     box.innerHTML = js.map(j => { const f = m.faces[j], k = faceOwner(it, f.slice(1, 5)), p = people[k];
-      return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden><b>Is this you?</b><button type="button" data-vf-me>Yes, this is me</button><button type="button" data-vf-other>No, someone else</button></div>`;
+      return `<button type="button" class="vf${p ? '' : ' new'}" data-vf="${j}"${p ? ` data-vp="${k}"` : ''} aria-label="${p ? esc(p.name) : 'Who is this?'}"><i style="${faceStyle(it, f)}"></i><span>${p ? esc(p.name) : 'Who?'}</span></button>`; }).join('') + `<div class="vf-ask" id="vf-ask" hidden><b>Is this you?</b><button type="button" data-vf-me>Yes, this is me</button><button type="button" data-vf-other>No, someone else</button>${vfPick()}</div>`;
     box.hidden = false;
   }
   let vfJ = null;
+  // "Or is it one of them?": the people already named in the album, one tap to say who it is.
+  const vfPick = () => { const ps = people.map((p, k) => [p, k]).filter(([p]) => p.name && p.name !== 'Together' && p.st); if (!ps.length) return '';
+    return `<div class="vf-pick"><span>Or is it one of them?</span><div class="vf-pick-row">${ps.map(([p, k]) => `<button type="button" data-vf-is="${k}"><i style="${p.st}"></i><span>${esc(p.name)}</span></button>`).join('')}</div></div>`; };
+  // A guest says this face is someone already in the album: sent to the family to confirm, then it joins that person's photos.
+  async function faceIs(k) {
+    const it = list[idx], j = vfJ, p = people[k], ask = $('#vf-ask'); if (j == null || !p) return;
+    try { const m = await arcMeta(), f = m.faces[j];
+      const r = await fetch(EDGE + '/name' + Q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: p.name, ids: [it.id], face: [it.id, f[1], f[2], f[3], f[4]] }) }).then(r => r.json());
+      if (!r.ok) throw new Error(r.error);
+      ask.innerHTML = `<b>Thank you. This photo will show under ${esc(p.name)} once the family confirms.</b>`;
+    } catch (er) { ask.innerHTML = `<b>${esc(er.message || 'Could not save. Check your internet.')}</b>`; }
+  }
   async function faceFind(other) {
     const it = list[idx], j = vfJ, ask = $('#vf-ask'); if (j == null) return;
     ask.innerHTML = '<b>Finding photos…</b>';
@@ -479,6 +491,7 @@
   $('#v-faces')?.addEventListener('click', e => {
     const c = e.target.closest('[data-vf]');
     if (c) { if (c.dataset.vp) { const k = c.dataset.vp; close(); return $(`[data-person="${k}"]`)?.click(); } vfJ = +c.dataset.vf; $$('.vf').forEach(x => x.classList.toggle('on', x === c)); $('#vf-ask').hidden = false; return; }
+    const vi = e.target.closest('[data-vf-is]'); if (vi) return faceIs(+vi.dataset.vfIs);
     if (e.target.closest('[data-vf-me]')) return faceFind(false);
     if (e.target.closest('[data-vf-other]')) return faceFind(true);
   });
