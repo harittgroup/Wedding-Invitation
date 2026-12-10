@@ -105,6 +105,7 @@ if ((process.env.URL || '').startsWith('fetch:')) {
 }
 const root = path.resolve('../..'), T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.onnx': 'application/octet-stream', '.bin': 'application/octet-stream' };
 const srv = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(8765);
+if ((process.env.URL || '') === 'speed') { await import('./qa-speed.mjs'); }
 const b = await chromium.launch(), out = [];
 const ID = process.env.URL || 'haldi';
 for (const [name, opts] of [['d', { viewport: { width: 1440, height: 1500 } }], ['m', { ...devices['iPhone 13'], viewport: { width: 390, height: 1700 } }]]) {
