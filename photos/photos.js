@@ -170,7 +170,7 @@
   // ---------- Render ----------
   function tile(it) {
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
-      : `<img src="${img(it.id, 640)}"${it.fy != null ? ` style="object-position:50% ${Math.max(0, Math.min(100, it.fy - 8))}%"` : ''} alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
+      : `<img src="${img(it.id, 640)}"${it.fy != null ? ` style="object-position:50% ${Math.max(0, Math.min(100, it.fy - 8))}%"` : ''} alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else if(this.dataset.f==1){this.dataset.f=2;this.src='${img(it.id, 1280)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
     const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" aria-hidden="true"><svg><use href="#i-heart"/></svg></span>`;
     return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more"><i></i>${it.more + 1}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
   }
@@ -248,8 +248,8 @@
       return st;
     };
     const personHTML = (p, k) => {
-      const st = p.st = pStyle(p);
-      return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) : 'Family member'}, ${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
+      const st = p.st = pStyle(p), np = p.items.filter(i => items[i] && items[i].k === 'p').length || p.items.length;
+      return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) : 'Family member'}, ${plural(np, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(np, 'photo')}</small></button>`;
     };
     // Grouped like a family album: the couple, then family, then friends. Long groups show 2 rows with "Show all".
     { const grp = (t, ps, cls) => ps.length ? `<div class="pg${cls ? ' ' + cls : ''}"><h4>${t}<small>${ps.length}</small></h4><div class="pg-row">${ps.map(p => personHTML(p, people.indexOf(p))).join('')}</div>${ps.length > 18 ? `<button type="button" class="pg-more" data-pg-more>Show all ${ps.length}</button>` : ''}</div>` : '';
@@ -278,8 +278,8 @@
   // ---------- Helpers ----------
   const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2600); };
   let locks = 0, sy = 0;
-  const lock = () => { if (!locks++) { sy = scrollY; body.classList.add('locked'); } };
-  const unlock = () => { if (locks && !--locks) { body.classList.remove('locked'); scrollTo({ top: sy, behavior: 'instant' }); } };
+  const lock = () => { if (!locks++) { sy = scrollY; const gw = innerWidth - document.documentElement.clientWidth; if (gw > 0) body.style.paddingRight = gw + 'px'; body.classList.add('locked'); } };
+  const unlock = () => { if (locks && !--locks) { body.classList.remove('locked'); body.style.paddingRight = ''; scrollTo({ top: sy, behavior: 'instant' }); } };
 
   // Add tiles 40 at a time; the next batch loads when the end of the grid comes near the screen.
   // Near-identical shots taken seconds apart show as one photo (the sharpest) with a small "+N"; the viewer still has every one.
@@ -368,7 +368,7 @@
     else { ff.innerHTML = ''; ff.className = 'found-face' + ((face || '').includes('--h') ? ' ph' : ''); ff.setAttribute('style', face || ''); }
     const n = filtered.length;
     $('#found-count').textContent = kind === 'favs' ? `Your favourites · ${n}` : `You are in ${n} ${n === 1 ? 'memory' : 'memories'}`;
-    viewLabel = kind === 'favs' ? 'your favourites' : 'photos of you';
+    viewLabel = kind === 'favs' ? 'your favourites' : !who || who === 'You' ? 'photos of you' : who === 'Together' ? 'photos of the couple' : who === 'Family' ? 'their photos' : `${who}'s photos`;
     $('#found-split').textContent = occs.map(o => [o.name, o.items.filter(i => set.has(i.i)).length]).filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(' · ');
     syncFavPill(); renderMine(set, kind, face, who, keep);
   }
@@ -579,7 +579,7 @@
     const distinct = l => { const out = []; let last = null; for (const it of l) { const t = it.t ? Date.parse(it.t) : 0; if (last && t && last.t0 && Math.abs(t - last.t0) < 20000 && Math.abs((it.fc || 0) - (last.it.fc || 0)) <= 1) { if ((it.q || 0) > (last.it.q || 0)) { out[out.length - 1] = it; last.it = it; } continue; } out.push(it); last = { it, t0: t }; } return out; };
     const cur0 = list[idx], pics = distinct(list.filter(i => i.k === 'p')); if (!pics.length) return toast('The slideshow plays photos. Videos play one by one.');
     if (cur0 && cur0.k === 'p' && !pics.includes(cur0)) { const k = pics.findIndex(p => Math.abs(Date.parse(p.t || 0) - Date.parse(cur0.t || 0)) < 20000); if (k >= 0) pics[k] = cur0; }
-    const cur = list[idx]; list = pics; idx = Math.max(0, pics.indexOf(cur)); if (cur.k !== 'p') show(false);
+    const cur = list[idx]; list = pics; idx = Math.max(0, pics.indexOf(cur)); if (cur.k !== 'p') show(false); else $('#v-meta').innerHTML = `<b>${esc(list[idx].occ.name)}</b> ${idx + 1} of ${list.length}`;
     playing = true; V.classList.add('playing'); $('#v-play span').textContent = 'Pause'; tick(); hideChrome();
     if (musicOn) window.AlbumMusic?.start(); syncMusic();
   }
@@ -1030,7 +1030,7 @@
     // After a download: a calm thank-you sheet with a small "made by" card (once per visit).
     const thanks = n => {
       if (sessionStorage.getItem('hv-ty')) return; sessionStorage.setItem('hv-ty', '1');
-      const d = document.createElement('div'); d.className = 'ty'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Photos saved');
+      const d = document.createElement('div'); d.className = 'ty'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', n > 1 ? 'Photos saved' : 'Photo saved');
       d.innerHTML = `<div class="ty-s"><div class="ty-ok"><svg viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg></div><h3>${n > 1 ? n + ' photos saved' : 'Photo saved'}</h3><p>${n > 1 ? 'They are' : 'It is'} ${DESK ? 'in your Downloads' : 'on your phone'} now. Enjoy the memories.</p><a class="ty-by" href="https://developers.haritt.com/album/" target="_blank" rel="noopener"><img src="../art/flame-mark.png" alt=""><span><b>Made by Haritt Developers</b>We build simple tools like this for businesses too.</span><em>See how</em></a><button type="button" class="ty-x">Done</button></div>`;
       document.body.append(d); lock(); requestAnimationFrame(() => d.classList.add('on'));
       const bye = () => { d.classList.remove('on'); unlock(); setTimeout(() => d.remove(), 400); };
@@ -1094,6 +1094,10 @@
       box.querySelector('.vmu').classList.toggle('off', v.muted); };
     let vHideT = null; const vShow = box => { box.classList.remove('vquiet'); clearTimeout(vHideT); const v = box.querySelector('video'); vHideT = setTimeout(() => { if (!v.paused) box.classList.add('vquiet'); }, 2500); };
     ['timeupdate', 'play', 'pause', 'loadedmetadata', 'volumechange'].forEach(t => stage.addEventListener(t, e => { if (e.target.tagName === 'VIDEO') { vSync(e.target); if (t === 'pause') vShow(e.target.closest('.vbox')); if (t === 'play') vShow(e.target.closest('.vbox')); } }, true));
+    // Our light copy failed or is empty (a broken original): play it from Google Drive instead.
+    const vDrive = v => { const box = v.closest('.vbox:not(.drive)'); if (!box) return; const id = (v.getAttribute('src').match(/\/v\/([^/.]+)\.mp4/) || [])[1]; if (!id) return; v.pause(); box.className = 'vbox drive'; box.innerHTML = `<iframe src="https://drive.google.com/file/d/${id}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe><i class="vblock" aria-hidden="true"></i>`; };
+    stage.addEventListener('error', e => { if (e.target.tagName === 'VIDEO') vDrive(e.target); }, true);
+    stage.addEventListener('loadedmetadata', e => { const v = e.target; if (v.tagName === 'VIDEO' && !(v.duration > 0.5)) vDrive(v); }, true);
     const vSeek = (rng, x) => { const r = rng.getBoundingClientRect(), v = rng.closest('.vbox').querySelector('video'); if (v.duration) v.currentTime = Math.min(1, Math.max(0, (x - r.left) / r.width)) * v.duration; vShow(rng.closest('.vbox')); };
     ['touchstart', 'touchmove', 'touchend'].forEach(t => stage.addEventListener(t, e => { const bar = e.target.closest('.vbar'); if (!bar) return; e.stopPropagation(); const rng = e.target.closest('[data-vrng]'); if (rng && t !== 'touchend') { e.preventDefault(); vSeek(rng, e.touches[0].clientX); } }, { capture: true, passive: false }));
     stage.addEventListener('mousedown', e => { const rng = e.target.closest('[data-vrng]'); if (!rng) return; e.preventDefault(); vSeek(rng, e.clientX); const mv = ev => vSeek(rng, ev.clientX), up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); });
