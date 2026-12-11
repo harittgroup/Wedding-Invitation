@@ -846,7 +846,7 @@ html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;righ
 @media (max-width:860px){
   .fy2-card{position:relative;top:0}
   .pg{padding:12px 0 2px}
-  .pg-row{display:flex;overflow-x:auto;gap:12px;margin:0 calc(-1 * var(--pad));padding:2px var(--pad) 8px;scroll-snap-type:x proximity;scrollbar-width:none}
+  .pg-row{display:flex;overflow-x:auto;gap:12px;margin:-8px calc(-1 * var(--pad)) 0;padding:10px var(--pad) 8px;scroll-snap-type:x proximity;scrollbar-width:none}
   .pg-row::-webkit-scrollbar{display:none}
   .pg-row .person{flex:none;width:76px;scroll-snap-align:start}
   .fy2 .pg .person .ring{width:62px;height:62px}
@@ -869,3 +869,7 @@ body.locked .fav-pill{opacity:0;pointer-events:none}
 body.has-fav{padding-bottom:84px}
 /* Tablet: two wide photos fit in one row, so a single wide photo is not stretched into a strip that cuts off heads */
 @media (min-width:701px) and (max-width:1100px){:root{--row:190px}}
+
+/* Selected face ring: room in swipe rows so it is never cut, and no stuck lift after a tap on touch screens */
+.people{padding-top:10px}
+@media (hover:none){.person:hover .ring,.fy2 .person:hover .ring{transform:none}.fy2 .person:hover:not(.on) .ring{box-shadow:0 10px 22px -14px #4a0f1c99}}
