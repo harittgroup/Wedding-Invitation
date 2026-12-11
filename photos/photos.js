@@ -44,9 +44,10 @@
       hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
     sort = {}; guests = [];
+    const BROKEN = new Set(['1oHh7iiyRPMl1HxZc51G4opQ6pJF1P3Zf', '1Ygeil8l-i8hZ7G992Vj43_Gvuure0fBS', '16zVZ69oqJ1T366vfqeL4rk3UAkvIPyOk', '1SjIsYgGQKkGsD2TKH-7P0x43h07ZX5Wv', '1w5z9ZYB6rc2sIfN58f4UJJPK2avrCyIy']);
     if (!mock) {
       sort = await fetch(`${EDGE}/sort${Q}`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
-      items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || (!it.pick && it.nsfw) || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
+      items.forEach(it => { it.pick = sort[it.id]; it.hide = BROKEN.has(it.id) || it.pick === 'hide' || (!it.pick && it.nsfw) || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
       fillTimes(items);
       occs.forEach(o => { if (sort[`on:${o.id}`]) o.name = sort[`on:${o.id}`]; });
       items.forEach(it => { if (!it.pick && it.t && (G.skip || []).some(([a, b]) => it.t >= a && it.t < b)) it.hide = true; });
