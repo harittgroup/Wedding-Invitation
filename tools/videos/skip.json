@@ -1,0 +1,8 @@
+{
+  "note": "Videos the light-copy job no longer tries (too long for the 24 MB edge limit, or the encoder broke). They still play from Google Drive. Remove a line to try one again.",
+  "ids": {
+    "10La1WZcyH7ImK59xelZReOSp5S5p9Gtc": "too long",
+    "1yDoRs8B7rD2PGNvmM9H-GOfYcytpjnG4": "too long",
+    "1w5z9ZYB6rc2sIfN58f4UJJPK2avrCyIy": "encoder failed"
+  }
+}
