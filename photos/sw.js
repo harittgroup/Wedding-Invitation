@@ -14,14 +14,15 @@ self.addEventListener('fetch', e => {
   const job = jobs.get(m[1]); jobs.delete(m[1]);
   const tell = msg => self.clients.matchAll().then(cs => cs.forEach(c => c.postMessage({ type: 'zip-progress', token: m[1], ...msg })));
   async function* files() {
-    let n = 0;
+    let n = 0, failed = 0;
     for (const f of job.files) {
       let r;
       for (let t = 0; t < 3; t++) { try { r = await fetch(f.url, { mode: 'cors' }); if (r.ok) break; } catch {} await new Promise(s => setTimeout(s, 1200 * (t + 1))); }
       n++; tell({ done: n, total: job.files.length });
-      if (r && r.ok) yield { name: f.name.replace(/\.\w+$/, '.jpg'), input: await brand(await r.blob()) };
+      if (!(r && r.ok)) { failed++; continue; }
+      yield { name: f.name.replace(/\.\w+$/, '.jpg'), input: await brand(await r.blob()) };
     }
-    tell({ finished: true });
+    tell({ finished: true, failed });
   }
   const zip = downloadZip(files());
   e.respondWith(new Response(zip.body, { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${job.name}"` } }));

@@ -1,7 +1,7 @@
-// QA: screenshots of the preview page (desktop + phone), printed into the job log as one contact sheet.
+// QA: screenshots of the album page (desktop + phone), printed into the job log as one contact sheet.
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
-const U = process.env.URL || 'https://pulkitvarsha.haritt.com/photos/preview.html';
+const U = process.env.URL || 'https://pulkitvarsha.haritt.com/photos/';
 const b = await chromium.launch(), shots = [], errs = [];
 const go = id => async p => { await p.evaluate(i => { const e = document.getElementById(i); e?.scrollIntoView(); }, id); await p.waitForTimeout(2500); await p.evaluate(i => document.getElementById(i)?.scrollIntoView(), id); };
 const steps = [

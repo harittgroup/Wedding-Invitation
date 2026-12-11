@@ -19,9 +19,10 @@
   const dur = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const fileName = it => `${(G.couple || 'Album').replace(/\W+/g, '-')}-${it.occ.name.replace(/\W+/g, '-')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
   const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}${SLUG ? '&a=' + SLUG : ''}`;
+  const DESK = matchMedia('(hover:hover) and (pointer:fine)').matches;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  let arcOn = false, items = [], clusters = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover, art = null;
+  let sort = {}, arcOn = false, items = [], clusters = [], people = [], hero = [], mock = false, faces = null, coverId = G.cover, art = null;
   const ARTON = window.GALLERY_ART_PREVIEW || G.artLive;
   const artUrl = f => `art/${f}?v=${art.v}`;
   const occs = G.occasions.map(o => ({ ...o, items: [] }));
@@ -42,7 +43,7 @@
       people = SLUG ? [] : d.couple ? [{ ...d.couple.groom, name: gn }, { ...d.couple.bride, name: bn }, { ...d.couple.both, name: 'Together' }].filter(p => p.items.length) : (d.people || []);
       hero = (d.hero || []).filter(Boolean); coverId = coverId || d.cover;
     } catch { mock = true; makeMock(); }
-    let sort = {}; guests = [];
+    sort = {}; guests = [];
     if (!mock) {
       sort = await fetch(`${EDGE}/sort${Q}`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
       items.forEach(it => { it.pick = sort[it.id]; it.hide = it.pick === 'hide' || (!it.pick && it.nsfw) || /\.png$|screen[_ -]?shot|screen[_ -]?record/i.test(it.n); });
@@ -157,12 +158,12 @@
     $$(`.tile[data-i="${it.i}"]`).forEach(t => t.classList.toggle('is-fav', favs.has(it.id)));
     syncFavPill(true);
     if (!V.hidden && list[idx] === it) syncFavBtn();
-    if (view === 'favs') { if (favs.size) showSet(favSet(), 'favs'); else clearFound(); }
+    if (view === 'favs') { if (favs.size) { const y = scrollY; showSet(favSet(), 'favs', undefined, undefined, true); requestAnimationFrame(() => scrollTo({ top: y, behavior: 'instant' })); } else clearFound(); }
   }
   const favSet = () => new Set(items.filter(i => favs.has(i.id)).map(i => i.i));
   function syncFavPill(bump) {
     const n = items.filter(i => favs.has(i.id)).length, p = $('#fav-pill');
-    p.hidden = !n || view === 'favs'; $('#fav-count').textContent = n;
+    p.hidden = !n || view === 'favs'; body.classList.toggle('has-fav', !p.hidden); $('#fav-count').textContent = n;
     if (bump && n) { p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
   }
 
@@ -170,7 +171,7 @@
   function tile(it) {
     const inner = it.ph ? `<span class="ph" style="${phStyle(it.ph)}"></span>`
       : `<img src="${img(it.id, 640)}"${it.fy != null ? ` style="object-position:50% ${Math.max(0, Math.min(100, it.fy - 8))}%"` : ''} alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${direct(it.id, 640)}'}else{this.closest('.tile').classList.add('nothumb')}">`;
-    const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" role="button" tabindex="-1" aria-label="Favourite"><svg><use href="#i-heart"/></svg></span>`;
+    const badge = it.k === 'v' ? `<span class="badge"><svg><use href="#i-play"/></svg></span>${it.d ? `<span class="dur">${dur(it.d)}</span>` : ''}` : `<span class="fav" aria-hidden="true"><svg><use href="#i-heart"/></svg></span>`;
     return `<button class="tile${it.k === 'v' ? ' v' : ''}${it.more && g_stack ? ' stack' : ''}${favs.has(it.id) ? ' is-fav' : ''}" type="button" style="--r:${it.r}" data-i="${it.i}" aria-label="${it.k === 'v' ? 'Play video' : 'Open photo'} from ${esc(it.occ.name)}">${inner}${badge}${it.more && g_stack ? `<span class="more"><i></i>${it.more + 1}</span>` : ''}${it.k === 'p' ? '<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>' : ''}</button>`;
   }
   const coverOf = o => items.find(it => it.id === o.cover) || o.best.find(it => it.r > 1.2) || o.best[0] || o.items[0];
@@ -248,7 +249,7 @@
     };
     const personHTML = (p, k) => {
       const st = p.st = pStyle(p);
-      return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) + ', ' : ''}${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
+      return `<button class="person${p.name && !p.fam ? '' : ' fam'}${p.name === 'Together' ? ' duo' : ''}" type="button" data-person="${k}" aria-label="${p.name ? esc(p.name) : 'Family member'}, ${plural(p.items.length, 'photo')}"><span class="arch"><span class="ring${p.ph ? ' ph' : ''}" style="${st}"></span>${p.name === 'Together' ? '<i class="duo-badge"><svg><use href="#i-heart"/></svg></i>' : ''}</span><b>${p.name ? esc(p.name) : 'Family'}</b><small>${plural(p.items.length, 'photo')}</small></button>`;
     };
     // Grouped like a family album: the couple, then family, then friends. Long groups show 2 rows with "Show all".
     { const grp = (t, ps, cls) => ps.length ? `<div class="pg${cls ? ' ' + cls : ''}"><h4>${t}<small>${ps.length}</small></h4><div class="pg-row">${ps.map(p => personHTML(p, people.indexOf(p))).join('')}</div>${ps.length > 18 ? `<button type="button" class="pg-more" data-pg-more>Show all ${ps.length}</button>` : ''}</div>` : '';
@@ -278,7 +279,7 @@
   const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2600); };
   let locks = 0, sy = 0;
   const lock = () => { if (!locks++) { sy = scrollY; body.classList.add('locked'); } };
-  const unlock = () => { if (locks && !--locks) { body.classList.remove('locked'); scrollTo(0, sy); } };
+  const unlock = () => { if (locks && !--locks) { body.classList.remove('locked'); scrollTo({ top: sy, behavior: 'instant' }); } };
 
   // Add tiles 40 at a time; the next batch loads when the end of the grid comes near the screen.
   // Near-identical shots taken seconds apart show as one photo (the sharpest) with a small "+N"; the viewer still has every one.
@@ -316,7 +317,7 @@
     if (!box) {
       box = document.createElement('section'); box.id = 'days'; box.className = 'days'; $('#sections').prepend(box);
       const fmt = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-      const groups = new Map();
+      const groups = dayGroups = new Map();
       for (const it of items) { if (it.hide || !it.occ) continue; const d = (it.t || it.occ.from || '').slice(0, 10) || 'z'; if (!groups.has(d)) groups.set(d, []); groups.get(d).push(it); }
       box.innerHTML = `<div class="days-head"><h2>All photos</h2><p>Every moment, day by day</p><button class="btn line" type="button" data-days-close>Back to celebrations</button></div>` +
         [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([d, its]) => {
@@ -330,6 +331,7 @@
     body.classList.add('days-on'); $$('.occ').forEach(l => l.classList.toggle('on', l.hasAttribute('data-days')));
     $('#occ-nav').scrollIntoView({ behavior: 'smooth' });
   }
+  let dayGroups = new Map();
   function hideDays() { body.classList.remove('days-on'); $('[data-days]')?.classList.remove('on'); }
 
   function setTab(sec, t) {
@@ -344,7 +346,7 @@
 
   // ---------- Filter views (person, selfie, favourites) ----------
   let filtered = null, view = null, viewLabel = '';
-  function showSet(set, kind, face, who) {
+  function showSet(set, kind, face, who, keep) {
     view = kind; filtered = items.filter(it => set.has(it.i));
     occs.forEach(o => { const g = expand(o.id); if (g && g.children.length < o.items.filter(i => i.k === 'p').length) { g.innerHTML = o.items.filter(i => i.k === 'p').map(tile).join(''); } }); $$('.occasion').forEach(s => setTab(s, s.querySelector('[data-tab="photos"]') ? 'photos' : 'videos'));
     $$('.tile').forEach(t => t.classList.toggle('me', set.has(+t.dataset.i)));
@@ -368,10 +370,10 @@
     $('#found-count').textContent = kind === 'favs' ? `Your favourites · ${n}` : `You are in ${n} ${n === 1 ? 'memory' : 'memories'}`;
     viewLabel = kind === 'favs' ? 'your favourites' : 'photos of you';
     $('#found-split').textContent = occs.map(o => [o.name, o.items.filter(i => set.has(i.i)).length]).filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(' · ');
-    syncFavPill(); renderMine(set, kind, face, who);
+    syncFavPill(); renderMine(set, kind, face, who, keep);
   }
   // "Your photos": one calm page with only the matched photos, grouped by celebration.
-  function renderMine(set, kind, face, who) {
+  function renderMine(set, kind, face, who, keep) {
     let box = $('#mine');
     if (!box) { box = document.createElement('section'); box.id = 'mine'; box.className = 'mine'; $('#sections').before(box); }
     const groups = occs.filter(o => o.items.length && o.id !== 'more').sort((x, y) => (x.from || 'z').localeCompare(y.from || 'z')).map(o => [o, o.items.filter(i => set.has(i.i))]).filter(g => g[1].length);
@@ -385,13 +387,13 @@
         <h2>${esc(title)}</h2>
         <p>${plural(n - nv, 'photo')}${nv ? ` and ${plural(nv, 'video')}` : ''} · ${groups.length === 1 ? groups[0][0].name : `${groups.length} celebrations`}</p>
         ${kind !== 'favs' && nameCtx && !localStorage.getItem('pv-named:' + nmKey(nameCtx)) ? `<div class="mine-name" id="mine-name"><button type="button" class="mine-name-open" data-name-open>${nameCtx.other ? 'Know who this is? Add their name' : 'Add your name, so family can find you here'}</button></div>` : ''}
-        <div class="mine-btns"><button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button><button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button>${kind !== 'favs' && arcOn && !mock && curP?.name !== 'Together' ? `<button class="btn line" type="button" data-mine-again><svg><use href="#i-face"/></svg>Check again</button>` : ''}</div><p class="mine-again-n" id="mine-again-n" hidden></p>
+        <div class="mine-btns">${n - nv ? `<button class="btn gold" type="button" data-mine-play><svg><use href="#i-play"/></svg>Play slideshow</button><button class="btn line" type="button" data-mine-dl><svg><use href="#i-down"/></svg>Download all</button>` : ''}<button class="btn line" type="button" data-sel-go><svg><use href="#i-check"/></svg>Select</button>${kind !== 'favs' && arcOn && !mock && curP?.name !== 'Together' ? `<button class="btn line" type="button" data-mine-again><svg><use href="#i-face"/></svg>Check again</button>` : ''}</div><p class="mine-again-n" id="mine-again-n" hidden></p>
       </div>
       ${groups.length > 1 ? `<nav class="mine-chips" aria-label="Celebrations">${groups.map(([o, l]) => `<a href="#mine-${o.id}" data-mine-jump="${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}>${esc(o.name)}<small>${l.length}</small></a>`).join('')}</nav>` : ''}
       ${groups.map(([o, l]) => `<div class="mine-occ" id="mine-${o.id}"${o.theme ? ` style="--acc:${o.theme.acc}"` : ''}><div class="mine-occ-h"><h3>${esc(o.name)}</h3><span>${l.length}</span></div><div class="grid" data-mine-grid="${o.id}"></div></div>`).join('')}`;
     groups.forEach(([o, l]) => chunked(box.querySelector(`[data-mine-grid="${o.id}"]`), l, 24));
     body.classList.add('mine-on'); $('#found').hidden = true;
-    requestAnimationFrame(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (!keep) requestAnimationFrame(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
   function clearFound() {
     filtered = null; view = null; $('#found').hidden = true; body.classList.remove('mine-on'); $('#mine')?.remove(); if ($('#maybe')) $('#maybe').hidden = true; $('#sections').classList.remove('filtering');
@@ -432,7 +434,7 @@
     const im = s.querySelector('img.lo');
     if (fade && im && !im.complete) { im.onload = done; im.addEventListener('error', done, { once: true }); } else requestAnimationFrame(() => requestAnimationFrame(done));
     if (!fade && !dir && old) old.remove();
-    $('#v-meta').innerHTML = `<b>${esc(it.occ.name)}</b>${idx + 1} of ${list.length}`;
+    $('#v-meta').innerHTML = `<b>${esc(it.occ.name)}</b> ${idx + 1} of ${list.length}`;
     $('#v-dl').href = it.ph ? '#' : dlUrl(it);
     $('#v-dl span').textContent = it.k === 'v' ? 'Download video' : 'Download';
     $('#v-prev').disabled = idx === 0; $('#v-next').disabled = idx === list.length - 1;
@@ -547,17 +549,35 @@
   // Opened from "Are these you too?": a button to say yes/no for this photo.
   let vPick = false;
   const syncPick = () => { const b = $('#v-pick'); if (!b) return; b.hidden = !vPick; if (!vPick) return; const on = !!foundSet?.has(list[idx].i); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? 'Added ✓' : 'Yes, add it'; };
-  function open(it, from) {
-    list = from || filtered || items; idx = Math.max(0, list.indexOf(it));
-    vPick = !!(from && from.pick); V.hidden = false; V.classList.remove('ui-on'); if (vPick) V.classList.add('ui-on'); lock(); stage.innerHTML = ''; show(false);
+  // Only photos guests may see: hidden ones (owner's hide list, screenshots) never open, even from an old link.
+  const seen = i => !i.hide && !!i.occ;
+  // Next/Prev stay inside what the guest opened from: that celebration's photos (or videos), that day, or their own view.
+  function listFor(t) {
+    const it = items[+t.dataset.i], g = t.parentElement;
+    if (filtered) return filtered;
+    if (g?.dataset.day) return dayGroups.get(g.dataset.day) || [it];
+    const sec = t.closest('.occasion'), o = sec && occs.find(o => o.id === sec.id);
+    if (o) return it.k === 'v' ? o.items.filter(i => i.k === 'v') : g?.closest('.best-wrap') ? o.best : o.items.filter(i => i.k === 'p');
+    return null;
+  }
+  let openHash = '', retFocus = null, skipHashAt = 0;
+  function open(it, from, fromLink) {
+    if (!it || !seen(it)) return;
+    const wasOpen = !V.hidden;
+    vPick = !!(from && from.pick);
+    list = (from || filtered || it.occ.items).filter(seen); if (!list.includes(it)) list = it.occ.items.filter(seen); idx = Math.max(0, list.indexOf(it));
+    if (!wasOpen) { retFocus = document.activeElement; openHash = /^#p=/.test(location.hash) ? '' : location.hash; if (!mock && !fromLink) history.pushState({ pv: 1 }, '', `#p=${it.id}`); }
+    V.hidden = false; V.classList.remove('ui-on'); if (vPick) V.classList.add('ui-on'); if (!wasOpen) lock(); stage.innerHTML = ''; show(false);
     if (matchMedia('(hover:none)').matches && !localStorage.getItem('pv-tap-tip')) { localStorage.setItem('pv-tap-tip', '1'); setTimeout(() => toast('Tap the photo to see faces and options'), 900); } $('[data-v-close]').focus({ preventScroll: true });
   }
   let mbDirty = false;
-  function close() { if (V.hidden) return; if (mbDirty) { mbDirty = false; setTimeout(() => showSet(foundSet, 'me', foundFace, foundWho || undefined), 0); } V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock(); history.replaceState(null, '', location.pathname); }
+  function close(fromPop) { if (V.hidden) return; if (mbDirty) { mbDirty = false; setTimeout(() => showSet(foundSet, 'me', foundFace, foundWho || undefined), 0); } V.classList.remove('is-full'); pseudo = false; if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); stop(); V.hidden = true; stage.innerHTML = ''; unlock();
+    if (!mock && !fromPop) { if (history.state?.pv) { skipHashAt = Date.now(); history.back(); } else history.replaceState(null, '', location.pathname + location.search + openHash); }
+    retFocus?.focus?.({ preventScroll: true }); retFocus = null; }
   function play() {
     // Slideshow shows different moments: photos of the same pose (taken within 20 s, same number of people) count once, the clearest one.
     const distinct = l => { const out = []; let last = null; for (const it of l) { const t = it.t ? Date.parse(it.t) : 0; if (last && t && last.t0 && Math.abs(t - last.t0) < 20000 && Math.abs((it.fc || 0) - (last.it.fc || 0)) <= 1) { if ((it.q || 0) > (last.it.q || 0)) { out[out.length - 1] = it; last.it = it; } continue; } out.push(it); last = { it, t0: t }; } return out; };
-    const cur0 = list[idx], pics = distinct(list.filter(i => i.k === 'p')); if (!pics.length) return;
+    const cur0 = list[idx], pics = distinct(list.filter(i => i.k === 'p')); if (!pics.length) return toast('The slideshow plays photos. Videos play one by one.');
     if (cur0 && cur0.k === 'p' && !pics.includes(cur0)) { const k = pics.findIndex(p => Math.abs(Date.parse(p.t || 0) - Date.parse(cur0.t || 0)) < 20000); if (k >= 0) pics[k] = cur0; }
     const cur = list[idx]; list = pics; idx = Math.max(0, pics.indexOf(cur)); if (cur.k !== 'p') show(false);
     playing = true; V.classList.add('playing'); $('#v-play span').textContent = 'Pause'; tick(); hideChrome();
@@ -583,10 +603,11 @@
     $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
     $('#dl-sub').textContent = `${label[0].toUpperCase() + label.slice(1)} · about ${mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'}. Videos download one by one from the viewer.`;
     $('#dl-mail').hidden = !!fromMail; $('#dl-now').closest('.sheet-actions').hidden = !fromMail; $('#dl-mail .or').hidden = true; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'We will email you a link. Tap it and the zip downloads by itself.';
-    dstep('ask'); D.hidden = false; lock();
+    dstep('ask'); if (D.hidden) { dlRet = document.activeElement; lock(); } D.hidden = false; setTimeout(() => D.querySelector('.sheet-x')?.focus({ preventScroll: true }), 60);
     if (fromMail) setTimeout(zipNow, 400); // opened from the email: start the zip straight away
   }
-  const closeDl = () => { if (D.hidden) return; D.hidden = true; unlock(); };
+  let dlRet = null;
+  const closeDl = () => { if (D.hidden) return; D.hidden = true; unlock(); dlRet?.focus?.({ preventScroll: true }); dlRet = null; };
   const linkFor = (kind, val) => `${location.origin}${location.pathname}#zip=${kind}:${val}`;
 
   let swReady = null;
@@ -594,9 +615,10 @@
   navigator.serviceWorker?.addEventListener('message', e => {
     const d = e.data || {}; if (d.type !== 'zip-progress') return;
     if (d.total) { $('#dl-progress').textContent = `Added ${d.done} of ${d.total} photos`; $('#dl-bar').style.width = (d.done / d.total * 100) + '%'; }
-    if (d.finished) { $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are saved in your Downloads folder.'; dstep('done'); }
+    if (d.finished) { $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are saved in your Downloads folder.' + missed(d.failed || 0); dstep('done'); }
   });
 
+  const missed = n => n ? ` ${plural(n, 'photo')} could not be added. Open ${n === 1 ? 'it' : 'them'} in the album to save ${n === 1 ? 'it' : 'them'} one by one.` : '';
   async function zipNow() {
     if (mock) { toast('Downloads start working once the real photos are in'); return; }
     const name = `${(G.couple || 'Album').replace(/\W+/g, '-')}-${dlLabel.replace(/\W+/g, '-')}.zip`.replace(/-+/g, '-');
@@ -613,14 +635,14 @@
     const { downloadZip } = await import('./vendor/client-zip.js');
     const { brand } = await import('./brand.js');
     const parts = []; for (let i = 0; i < files.length; i += 60) parts.push(files.slice(i, i + 60));
-    let done = 0;
+    let done = 0, failed = 0;
     for (const [pi, part] of parts.entries()) {
-      async function* gen() { for (const f of part) { const r = await fetch(f.url).catch(() => null); done++; $('#dl-progress').textContent = `Added ${done} of ${files.length} photos`; $('#dl-bar').style.width = (done / files.length * 100) + '%'; if (r?.ok) yield { name: f.name.replace(/\.\w+$/, '.jpg'), input: await brand(await r.blob()) }; } }
+      async function* gen() { for (const f of part) { const r = await fetch(f.url).catch(() => null); done++; $('#dl-progress').textContent = `Added ${done} of ${files.length} photos`; $('#dl-bar').style.width = (done / files.length * 100) + '%'; if (r?.ok) yield { name: f.name.replace(/\.\w+$/, '.jpg'), input: await brand(await r.blob()) }; else failed++; } }
       const blob = await downloadZip(gen()).blob();
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = parts.length > 1 ? name.replace('.zip', `-part-${pi + 1}.zip`) : name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
     }
-    $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = parts.length > 1 ? `Saved as ${parts.length} zip files in your Downloads.` : 'Your photos are saved in your Downloads folder.'; dstep('done');
+    $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = (parts.length > 1 ? `Saved as ${parts.length} zip files in your Downloads.` : 'Your photos are saved in your Downloads folder.') + missed(failed); dstep('done');
   }
 
   async function sendMail(e) {
@@ -630,20 +652,36 @@
     if (mock) { note.className = 'form-note'; note.textContent = 'Email links start working once the real photos are in.'; return; }
     btn.disabled = true; btn.querySelector('span').textContent = 'Sending…';
     try {
-      const r = await fetch(`${EDGE}/mail${Q}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel, ok: !!$('#dl-ok')?.checked }) });
+      const r = await fetch(`${EDGE}/mail${Q}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, url: dlLink, count: dlSet.length, label: dlLabel, ok: !!$('#dl-ok')?.checked, ...(/#zip=ids:/.test(dlLink) ? { ids: dlSet.map(i => i.id) } : {}) }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.error || 'Could not send. Please try again.');
       $('#done-title').textContent = 'Check your email'; $('#done-text').textContent = `We sent the download link to ${to}. It can take a minute to arrive.`; dstep('done');
-    } catch (err) { note.className = 'form-note err'; note.textContent = err.message; }
+    } catch (err) { note.className = 'form-note err'; note.textContent = err.message; const sa = $('#dl-now').closest('.sheet-actions'); if (sa.hidden) { sa.hidden = false; note.textContent += ' You can also download them here now.'; } }
     btn.disabled = false; btn.querySelector('span').textContent = 'Send';
   }
 
+  // Jump to a celebration without smooth-scrolling through others (their grids grow as they pass, which moved the target).
+  function jumpTo(id) {
+    const el = document.getElementById(id); if (!el) return;
+    const tg = el.querySelector('.banner') || el, y = () => tg.getBoundingClientRect().top + scrollY - ($('#occ-nav').offsetHeight || 60) - 14;
+    history.replaceState(null, '', '#' + id);
+    // Smooth scroll that re-aims every frame, so sections growing on the way can't push it off target.
+    const y0 = scrollY, dist = Math.abs(y() - y0), dur = Math.min(1100, 450 + dist / 8), t0 = performance.now();
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    let after = 0;
+    const step = now => { const t = Math.min(1, (now - t0) / dur); scrollTo({ top: y0 + (y() - y0) * ease(t), behavior: 'instant' });
+      if (t < 1) return requestAnimationFrame(step);
+      if (Math.abs(y() - scrollY) > 2) scrollTo({ top: y(), behavior: 'instant' }); if (++after < 30) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
   function fromHash() {
     const h = decodeURIComponent(location.hash);
-    const p = h.match(/^#p=([-\w]+)/); if (p) { const it = items.find(i => i.id === p[1]); if (it) open(it); return; }
+    const p = h.match(/^#p=([-\w]+)/); if (p) { const it = items.find(i => i.id === p[1]); if (it && seen(it)) open(it, it.occ.items.filter(i => i.k === it.k), true); else { history.replaceState(null, '', location.pathname + location.search); toast('This photo is not in the album'); } return; }
+    const oc = h.match(/^#([a-z0-9-]{2,30})$/); if (oc) { if (document.getElementById(oc[1])?.classList.contains('occasion')) jumpTo(oc[1]); return; }
     const z = h.match(/^#zip=(\w+):(.+)$/); if (!z) return;
     if (z[1] === 'occ') { const o = occs.find(o => o.id === z[2]); if (o) openDl(o.items, o.name + ' photos', location.href, true); }
-    if (z[1] === 'ids') { const ids = new Set(z[2].split('.')); const set = items.filter(i => ids.has(i.id)); if (set.length) openDl(set, 'your photos', location.href, true); }
+    if (z[1] === 's' && /^[\w-]{6,40}$/.test(z[2])) fetch(`${EDGE}/zipset/${z[2]}${Q}`).then(r => r.ok ? r.json() : null).then(d => { const ids = new Set(d?.ids || []); const set = items.filter(i => ids.has(i.id) && seen(i)); if (set.length) openDl(set, d.label || 'your photos', location.href, true); else toast('This download link has expired. Open the album to choose photos again.'); }).catch(() => toast('Could not open the download. Check your internet.'));
+    if (z[1] === 'ids') { const ids = new Set(z[2].split('.')); const set = items.filter(i => ids.has(i.id) && seen(i)); if (set.length) openDl(set, 'your photos', location.href, true); }
   }
 
   // ---------- Selfie search ----------
@@ -671,8 +709,9 @@
   // On a good connection, get the face check ready quietly once the album has loaded, so a selfie later takes seconds.
   const autoWarm = (n = 0) => { const c = navigator.connection; if (c && (c.saveData || !/4g/.test(c.effectiveType || '4g'))) return; if (!arcOn) return n < 3 && setTimeout(() => autoWarm(n + 1), 4000); warm()?.catch?.(() => {}); };
   addEventListener('load', () => setTimeout(autoWarm, 4000), { once: true });
-  const openSheet = () => { sheet.hidden = false; lock(); warm()?.catch?.(() => {}); camStart(); };
-  const closeSheet = () => { camStop(); if (sheet.hidden) return; sheet.hidden = true; unlock(); };
+  let shRet = null;
+  const openSheet = () => { shRet = document.activeElement; sheet.hidden = false; lock(); setTimeout(() => sheet.querySelector('[data-close]')?.focus({ preventScroll: true }), 60); warm()?.catch?.(() => {}); camStart(); };
+  const closeSheet = () => { camStop(); if (sheet.hidden) return; sheet.hidden = true; unlock(); shRet?.focus?.({ preventScroll: true }); shRet = null; };
   const note = (t, p) => { $('#scan-note').textContent = t; if (p != null) $('#scan-bar').style.width = p + '%'; };
   let api = null;
   async function faceApi() {
@@ -913,6 +952,17 @@
 
   // ---------- Wire up ----------
   function wire() {
+    // On a computer the selfie step is a photo upload, so say "this device" and "photo", not "phone" and "selfie".
+    if (DESK) {
+      const swap = (el, a, b) => el && [...el.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent.includes(a)) n.textContent = n.textContent.replace(a, b); });
+      $$('.privacy').forEach(el => swap(el, 'never leaves your phone', 'never leaves this device'));
+      $$('.fy2-note').forEach(el => swap(el, 'Matched on your phone', 'Matched on this device'));
+      $$('label.btn input[data-pick][capture]').forEach(inp => swap(inp.parentElement, 'Take a selfie', 'Choose a photo of you'));
+      $$('#sheet .step[data-step="ask"] > p').forEach(el => swap(el, 'Take a quick selfie.', 'Choose a clear photo of your face.'));
+    }
+    // Favourites button steps aside while the guest scrolls down, comes back when they stop or scroll up.
+    { let ly = scrollY, tT = 0; const fp = $('#fav-pill');
+      addEventListener('scroll', () => { const y = scrollY; if (y > ly + 4) fp.classList.add('tuck'); else if (y < ly - 4) fp.classList.remove('tuck'); ly = y; clearTimeout(tT); tT = setTimeout(() => fp.classList.remove('tuck'), 900); }, { passive: true }); }
     document.addEventListener('click', e => {
       const mz = e.target.closest('[data-mbz]'); if (mz) { const L = maybeSet.map(i => items[i]); L.pick = 1; return open(items[+mz.dataset.mbz], L); }
       const mb = e.target.closest('[data-mb]'); if (mb) { mb.setAttribute('aria-pressed', mb.getAttribute('aria-pressed') !== 'true'); return syncMaybe(); }
@@ -927,7 +977,7 @@
       if (selOn) { const st = e.target.closest('.tile'); if (st) { e.preventDefault(); if (pressed) { pressed = false; return; } return selToggle(+st.dataset.i); } }
       const fv = e.target.closest('.fav'); if (fv) { e.stopPropagation(); return toggleFav(items[+fv.closest('.tile').dataset.i]); }
       const t = e.target.closest('.tile'); if (t && t.classList.contains('stack')) return unstack(t);
-      if (t) return open(items[+t.dataset.i]);
+      if (t) return open(items[+t.dataset.i], listFor(t));
       const sh = e.target.closest('[data-show]'); if (sh) { const o = occs.find(o => o.id === sh.dataset.show); const src = (filtered || items).filter(i => i.occ === o && i.k === 'p'); if (src.length) { open(src[0], src); play(); } return; }
       const dq = e.target.closest('[data-dl-occ]'); if (dq) { const o = occs.find(o => o.id === dq.dataset.dlOcc); return openDl((filtered || items).filter(i => i.occ === o), o.name + ' photos', linkFor('occ', o.id)); }
       const dl = e.target.closest('[data-days]'); if (dl) { e.preventDefault(); return showDays(); }
@@ -962,7 +1012,7 @@
     $('#dl-mail').onsubmit = sendMail;
 
     $('#v-prev').onclick = () => { stop(); go(-1); }; $('#v-next').onclick = () => { stop(); go(1); };
-    $('[data-v-close]').onclick = close;
+    $('[data-v-close]').onclick = () => close();
     $('#v-play').onclick = () => playing ? stop() : play();
     // Full screen: the whole viewer fills the screen; the slideshow line hides there.
     const fsOk = !!(V.requestFullscreen || V.webkitRequestFullscreen), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -981,7 +1031,7 @@
     const thanks = n => {
       if (sessionStorage.getItem('hv-ty')) return; sessionStorage.setItem('hv-ty', '1');
       const d = document.createElement('div'); d.className = 'ty'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Photos saved');
-      d.innerHTML = `<div class="ty-s"><div class="ty-ok"><svg viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg></div><h3>${n > 1 ? n + ' photos saved' : 'Photo saved'}</h3><p>${n > 1 ? 'They are' : 'It is'} on your phone now. Enjoy the memories.</p><a class="ty-by" href="https://developers.haritt.com/album/" target="_blank" rel="noopener"><img src="../art/flame-mark.png" alt=""><span><b>Made by Haritt Developers</b>We build simple tools like this for businesses too.</span><em>See how</em></a><button type="button" class="ty-x">Done</button></div>`;
+      d.innerHTML = `<div class="ty-s"><div class="ty-ok"><svg viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg></div><h3>${n > 1 ? n + ' photos saved' : 'Photo saved'}</h3><p>${n > 1 ? 'They are' : 'It is'} ${DESK ? 'in your Downloads' : 'on your phone'} now. Enjoy the memories.</p><a class="ty-by" href="https://developers.haritt.com/album/" target="_blank" rel="noopener"><img src="../art/flame-mark.png" alt=""><span><b>Made by Haritt Developers</b>We build simple tools like this for businesses too.</span><em>See how</em></a><button type="button" class="ty-x">Done</button></div>`;
       document.body.append(d); lock(); requestAnimationFrame(() => d.classList.add('on'));
       const bye = () => { d.classList.remove('on'); unlock(); setTimeout(() => d.remove(), 400); };
       d.addEventListener('click', e => { if (e.target === d || e.target.closest('.ty-x')) bye(); });
@@ -1073,26 +1123,21 @@
     stage.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches && e.target === stage && Z.z === 1) close(); });
 
     addEventListener('keydown', e => {
-      if (!V.hidden) { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') { stop(); go(-1); } if (e.key === 'ArrowRight') { stop(); go(1); } if (e.key === ' ') { e.preventDefault(); playing ? stop() : play(); } }
+      if (!V.hidden) { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') { stop(); go(-1); } if (e.key === 'ArrowRight') { stop(); go(1); } if (e.key === ' ') { e.preventDefault(); playing ? stop() : play(); } if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && list[idx]?.k === 'p') toggleFav(list[idx]); }
       else if (!D.hidden && e.key === 'Escape') closeDl();
       else if (selOn && e.key === 'Escape') selEnd();
       else if (!sheet.hidden && e.key === 'Escape') closeSheet();
     });
-    // Jump to a celebration without smooth-scrolling through others (their grids grow as they pass, which moved the target).
-    function jumpTo(id) {
-      const el = document.getElementById(id); if (!el) return;
-      const tg = el.querySelector('.banner') || el, y = () => tg.getBoundingClientRect().top + scrollY - ($('#occ-nav').offsetHeight || 60) - 14;
-      history.replaceState(null, '', '#' + id);
-      // Smooth scroll that re-aims every frame, so sections growing on the way can't push it off target.
-      const y0 = scrollY, dist = Math.abs(y() - y0), dur = Math.min(1100, 450 + dist / 8), t0 = performance.now();
-      const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      let after = 0;
-      const step = now => { const t = Math.min(1, (now - t0) / dur); scrollTo({ top: y0 + (y() - y0) * ease(t), behavior: 'instant' });
-        if (t < 1) return requestAnimationFrame(step);
-        if (Math.abs(y() - scrollY) > 2) scrollTo({ top: y(), behavior: 'instant' }); if (++after < 30) requestAnimationFrame(step); };
-      requestAnimationFrame(step);
-    }
-    addEventListener('hashchange', fromHash);
+    addEventListener('hashchange', () => { if (Date.now() - skipHashAt < 800) return; fromHash(); });
+    addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const d = [...document.querySelectorAll('.ty')].pop() || (!V.hidden && V) || (!D.hidden && D) || (!sheet.hidden && sheet); if (!d) return;
+      const f = [...d.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled && el.getClientRects().length && !el.closest('[hidden]'));
+      if (!f.length) return; const a = f[0], z = f[f.length - 1], cur = document.activeElement;
+      if (!d.contains(cur)) { e.preventDefault(); a.focus(); } else if (e.shiftKey && cur === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && cur === z) { e.preventDefault(); a.focus(); }
+    });
+    // Phone Back button closes the photo instead of leaving the album.
+    addEventListener('popstate', () => { if (!V.hidden && !/^#p=/.test(location.hash)) { skipHashAt = Date.now(); close(true); } });
 
     const links = $$('.occ');
     // One gold line under the current celebration that glides between names.
