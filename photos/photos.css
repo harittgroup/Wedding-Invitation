@@ -709,8 +709,13 @@ html.get-only body{background:radial-gradient(circle at 50% 30%,#6e2030,#2a0b13 
 html.get-only body > *:not(#dl):not(svg):not(script){display:none!important}
 html.get-only #dl .scrim{background:transparent}
 html.get-only #dl [data-dl-close]{display:none}
-html.get-only body::before{content:"Pulkit & Varsha";position:fixed;left:0;right:0;top:22vh;text-align:center;font:500 clamp(40px,9vw,64px)/1 "Cormorant Garamond",Cormorant,Georgia,serif;color:#fbefd8;letter-spacing:-.01em}
-html.get-only body::after{content:"THE WEDDING ALBUM";position:fixed;left:0;right:0;top:calc(22vh - 34px);text-align:center;font:600 11px/1 Mont,sans-serif;letter-spacing:.32em;color:#e7c983}
+/* Couple's name sits above the download card in the same column, so the card can never cover it. */
+html.get-only #dl:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;overflow:auto;padding:24px 0}
+html.get-only #dl .sheet{flex:none;width:min(440px,calc(100% - 32px));border-radius:22px}
+html.get-only #dl .sheet::before{inset:8px;border-radius:16px}
+html.get-only #dl::before{content:"THE WEDDING ALBUM";position:relative;font:600 11px/1 Mont,sans-serif;letter-spacing:.32em;color:#e7c983}
+html.get-only #dl::after{content:"Pulkit & Varsha";order:-1;position:relative;margin-bottom:14px;text-align:center;font:500 clamp(36px,8vw,60px)/1 "Cormorant Garamond",Cormorant,Georgia,serif;color:#fbefd8;letter-spacing:-.01em}
+html.get-only #dl::before{order:-2}
 /* Viewer zoom */
 .v-slide .pic{will-change:transform;transform-origin:50% 50%}
 .viewer.zoomed .v-stage{cursor:zoom-out}
