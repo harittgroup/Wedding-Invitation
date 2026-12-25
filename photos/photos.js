@@ -17,8 +17,10 @@
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dur = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  const fileName = it => `${(G.couple || 'Album').replace(/\W+/g, '-')}-${it.occ.name.replace(/\W+/g, '-')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${(it.n.split('.').pop() || 'jpg').toLowerCase()}`;
-  const dlUrl = it => `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}${SLUG ? '&a=' + SLUG : ''}`;
+  const isHeic = it => /\.hei[cf]$/i.test(it.n);
+  const fileName = it => `${(G.couple || 'Album').replace(/\W+/g, '-')}-${it.occ.name.replace(/\W+/g, '-')}-${String(it.occ.items.indexOf(it) + 1).padStart(3, '0')}.${isHeic(it) ? 'jpg' : (it.n.split('.').pop() || 'jpg').toLowerCase()}`;
+  // iPhone HEIC photos don't open on Windows: download Google's JPEG copy of them instead of the original.
+  const dlUrl = it => isHeic(it) ? img(it.id, 4096) : `${EDGE}/dl/${it.id}?name=${encodeURIComponent(fileName(it))}${SLUG ? '&a=' + SLUG : ''}`;
   const DESK = matchMedia('(hover:hover) and (pointer:fine)').matches;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
