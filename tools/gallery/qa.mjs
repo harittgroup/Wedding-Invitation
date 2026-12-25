@@ -118,8 +118,8 @@ if ((process.env.URL || '').startsWith('zip:')) {
     if (!fail) { const { execSync } = await import('node:child_process'); console.log('ENTRIES ' + execSync(`unzip -tq ${await d.path()}; unzip -l ${await d.path()} | tail -1`).toString().trim());
       const dir = '/tmp/x' + size; execSync(`mkdir -p ${dir} && unzip -q -o ${await d.path()} -d ${dir}`, { maxBuffer: 1e8 });
       console.log('NOT-A-PHOTO files: ' + execSync(`find ${dir} -type f -exec file -b --mime-type {} + | grep -vc '^image/jpeg' || true`).toString().trim());
-      try { execSync('which clamscan || (sudo apt-get update -qq; sudo apt-get install -y -qq clamav >/dev/null; sudo systemctl stop clamav-freshclam || true; sudo freshclam --quiet)', { stdio: 'ignore', timeout: 600e3 });
-        console.log('CLAMAV ' + execSync(`clamscan -r --infected --max-filesize=100M ${dir} | grep -E 'Scanned files|Infected files' | tr '\n' ' '`, { maxBuffer: 1e8 }).toString()); } catch (e) { console.log('CLAMAV error ' + e.message.slice(0, 200)); } }
+      console.log('ODD ' + execSync(`cd ${dir} && find . -type f -exec file --mime-type {} + | grep -v 'image/jpeg$' || true`).toString().trim().split('\n').join(' | '));
+      console.log('COUNT ' + execSync(`find ${dir} -type f | wc -l; unzip -Z1 ${await d.path()} | wc -l; unzip -Z1 ${await d.path()} | sort | uniq -d | head`).toString().trim().split('\n').join(' ')); }
     await c.close();
   }
   process.exit(0);
