@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   const m = new URL(e.request.url).pathname.match(/\/zip\/([\w-]+)\/[^/]+$/);
   if (!m || !jobs.has(m[1])) return;
   const job = jobs.get(m[1]); jobs.delete(m[1]);
-  const tell = msg => self.clients.matchAll().then(cs => cs.forEach(c => c.postMessage({ type: 'zip-progress', token: m[1], ...msg })));
+  const tell = msg => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs.forEach(c => c.postMessage({ type: 'zip-progress', token: m[1], ...msg })));
   tell({ started: true });
   async function* files() {
     let n = 0, failed = 0;

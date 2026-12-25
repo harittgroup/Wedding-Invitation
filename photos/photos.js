@@ -630,7 +630,9 @@
     const files = dlSet.map(it => ({ url: dlUrl(it), name: fileName(it) }));
     dstep('busy'); $('#dl-progress').textContent = 'Starting…'; $('#dl-bar').style.width = '2%';
     const sw = swReady && await swReady;
-    if (sw?.active && navigator.serviceWorker.controller) {
+    // Only an active worker is needed: the zip link is a navigation, which it catches even before it "controls" this
+    // page (first visit, or after a hard refresh). Requiring control sent those visitors to the 60-photo parts below.
+    if (sw?.active) {
       const token = Math.random().toString(36).slice(2);
       await new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = res; sw.active.postMessage({ type: 'zip', token, name, files }, [ch.port2]); });
       // No "download" attribute on this link: with it, browsers send the request straight to the server, past the
