@@ -611,10 +611,12 @@
   const closeDl = () => { if (D.hidden) return; D.hidden = true; unlock(); dlRet?.focus?.({ preventScroll: true }); dlRet = null; };
   const linkFor = (kind, val) => `${location.origin}${location.pathname}#zip=${kind}:${val}`;
 
-  let swReady = null;
+  let swReady = null, zipToken = '', zipStarted = null, zipPing = 0;
   if ('serviceWorker' in navigator && !mock) swReady = navigator.serviceWorker.register('sw.js', { type: 'module' }).then(() => navigator.serviceWorker.ready).catch(() => null);
   navigator.serviceWorker?.addEventListener('message', e => {
-    const d = e.data || {}; if (d.type !== 'zip-progress') return;
+    const d = e.data || {}; if (d.type !== 'zip-progress' || d.token !== zipToken) return;
+    zipStarted?.(true);
+    if (d.finished) clearInterval(zipPing);
     if (d.total) { $('#dl-progress').textContent = `Added ${d.done} of ${d.total} photos`; $('#dl-bar').style.width = (d.done / d.total * 100) + '%'; }
     if (d.finished) { $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are saved in your Downloads folder.' + missed(d.failed || 0); dstep('done'); }
   });
@@ -629,8 +631,13 @@
     if (sw?.active && navigator.serviceWorker.controller) {
       const token = Math.random().toString(36).slice(2);
       await new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = res; sw.active.postMessage({ type: 'zip', token, name, files }, [ch.port2]); });
-      const a = document.createElement('a'); a.href = `zip/${token}/${name}`; a.download = name; document.body.append(a); a.click(); a.remove();
-      return;
+      // No "download" attribute on this link: with it, browsers send the request straight to the server, past the
+      // service worker that builds the zip ("File wasn't available on site"). The reply is an attachment, so the page stays.
+      zipToken = token; const started = new Promise(res => { zipStarted = res; setTimeout(() => res(false), 20000); });
+      const a = document.createElement('a'); a.href = `zip/${token}/${name}`; document.body.append(a); a.click(); a.remove();
+      clearInterval(zipPing); zipPing = setInterval(() => sw.active?.postMessage({ type: 'ping' }), 10e3); // keep the worker awake on big albums
+      if (await started) return;
+      clearInterval(zipPing); zipToken = ''; // no answer: build it in the page instead
     }
     // Fallback: build the zip in memory, in parts so phones don't run out of memory.
     const { downloadZip } = await import('./vendor/client-zip.js');
