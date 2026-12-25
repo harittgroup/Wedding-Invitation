@@ -105,6 +105,21 @@ if ((process.env.URL || '').startsWith('again:')) {
     console.log('SHEET-BEGIN'); console.log((await p.screenshot({ type: 'jpeg', quality: 70 })).toString('base64')); console.log('SHEET-END');
   } process.exit(0);
 }
+if ((process.env.URL || '').startsWith('zip:')) {
+  const b = await chromium.launch();
+  for (const hash of process.env.URL.slice(4).split(',')) {
+    const c = await b.newContext({ acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => console.log('PAGEERR ' + e.message));
+    const dl = p.waitForEvent('download', { timeout: 900000 }).catch(() => null), t0 = Date.now();
+    await p.goto('https://pulkitvarsha.haritt.com/photos/#zip=' + hash, { waitUntil: 'load' }).catch(() => {});
+    const d = await dl; if (!d) { console.log('ZIP ' + hash + ' NO DOWNLOAD ' + await p.evaluate(() => document.querySelector('#dl-progress')?.innerText)); await c.close(); continue; }
+    const fail = await d.failure(), fs = await import('node:fs'), size = fail ? 0 : fs.statSync(await d.path()).size;
+    await p.waitForTimeout(3000);
+    console.log(`ZIP ${hash} ${fail ? 'FAILED ' + fail : 'ok'} ${(size / 1e6).toFixed(1)} MB in ${((Date.now() - t0) / 1000).toFixed(0)}s · page: ${await p.evaluate(() => (document.querySelector('#done-title')?.innerText || '') + ' / ' + (document.querySelector('#done-text')?.innerText || ''))}`);
+    if (!fail) { const { execSync } = await import('node:child_process'); console.log('ENTRIES ' + execSync(`unzip -tq ${await d.path()}; unzip -l ${await d.path()} | tail -1`).toString().trim()); }
+    await c.close();
+  }
+  process.exit(0);
+}
 if ((process.env.URL || '').startsWith('get:')) { for (const u of process.env.URL.slice(4).split(',')) { const r = await fetch(u, { headers: { Origin: 'https://pulkitvarsha.haritt.com' } }); console.log('GET ' + u + ' ' + r.status); console.log((await r.text()).slice(0, 60000)); } process.exit(0); }
 if ((process.env.URL || '').startsWith('fetch:')) {
   for (const id of process.env.URL.slice(6).split(',')) {
