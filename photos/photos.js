@@ -629,12 +629,13 @@
     const name = `${(G.couple || 'Album').replace(/\W+/g, '-')}-${dlLabel.replace(/\W+/g, '-')}.zip`.replace(/-+/g, '-');
     const files = dlSet.map(it => ({ url: dlUrl(it), name: fileName(it) }));
     dstep('busy'); $('#dl-progress').textContent = 'Starting…'; $('#dl-bar').style.width = '2%';
+    const atOnce = DESK ? 8 : 4; // photos in flight together (fewer on phones: each one is held in memory)
     const sw = swReady && await swReady;
     // Only an active worker is needed: the zip link is a navigation, which it catches even before it "controls" this
     // page (first visit, or after a hard refresh). Requiring control sent those visitors to the 60-photo parts below.
     if (sw?.active) {
       const token = Math.random().toString(36).slice(2);
-      await new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = res; sw.active.postMessage({ type: 'zip', token, name, files }, [ch.port2]); });
+      await new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = res; sw.active.postMessage({ type: 'zip', token, name, files, atOnce }, [ch.port2]); });
       // No "download" attribute on this link: with it, browsers send the request straight to the server, past the
       // service worker that builds the zip ("File wasn't available on site"). The reply is an attachment, so the page stays.
       zipToken = token; const started = new Promise(res => { zipStarted = res; setTimeout(() => res(false), 20000); });
@@ -643,18 +644,17 @@
       if (await started) return;
       clearInterval(zipPing); zipToken = ''; // no answer: build it in the page instead
     }
-    // Fallback: build the zip in memory, in parts so phones don't run out of memory.
+    // Fallback (no service worker): build the same single zip in the page.
     const { downloadZip } = await import('./vendor/client-zip.js');
-    const { brand } = await import('./brand.js');
-    const parts = []; for (let i = 0; i < files.length; i += 60) parts.push(files.slice(i, i + 60));
-    let done = 0, failed = 0;
-    for (const [pi, part] of parts.entries()) {
-      async function* gen() { for (const f of part) { const r = await fetch(f.url).catch(() => null); done++; $('#dl-progress').textContent = `Added ${done} of ${files.length} photos`; $('#dl-bar').style.width = (done / files.length * 100) + '%'; if (r?.ok) yield { name: f.name.replace(/\.\w+$/, '.jpg'), input: await brand(await r.blob()) }; else failed++; } }
-      const blob = await downloadZip(gen()).blob();
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = parts.length > 1 ? name.replace('.zip', `-part-${pi + 1}.zip`) : name; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
-    }
-    $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = (parts.length > 1 ? `Saved as ${parts.length} zip files in your Downloads.` : 'Your photos are saved in your Downloads folder.') + missed(failed); dstep('done');
+    const { photoFiles } = await import('./zipfiles.js');
+    let failed = 0;
+    const blob = await downloadZip(photoFiles(files, atOnce, d => {
+      if (d.total) { $('#dl-progress').textContent = `Added ${d.done} of ${d.total} photos`; $('#dl-bar').style.width = (d.done / d.total * 100) + '%'; }
+      if (d.finished) failed = d.failed;
+    })).blob();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+    $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are saved in your Downloads folder.' + missed(failed); dstep('done');
   }
 
   async function sendMail(e) {
