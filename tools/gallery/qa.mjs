@@ -115,7 +115,11 @@ if ((process.env.URL || '').startsWith('zip:')) {
     const fail = await d.failure(), fs = await import('node:fs'), size = fail ? 0 : fs.statSync(await d.path()).size;
     await p.waitForTimeout(3000);
     console.log(`ZIP ${hash} ${fail ? 'FAILED ' + fail : 'ok'} ${(size / 1e6).toFixed(1)} MB in ${((Date.now() - t0) / 1000).toFixed(0)}s · page: ${await p.evaluate(() => (document.querySelector('#done-title')?.innerText || '') + ' / ' + (document.querySelector('#done-text')?.innerText || ''))}`);
-    if (!fail) { const { execSync } = await import('node:child_process'); console.log('ENTRIES ' + execSync(`unzip -tq ${await d.path()}; unzip -l ${await d.path()} | tail -1`).toString().trim()); }
+    if (!fail) { const { execSync } = await import('node:child_process'); console.log('ENTRIES ' + execSync(`unzip -tq ${await d.path()}; unzip -l ${await d.path()} | tail -1`).toString().trim());
+      const dir = '/tmp/x' + size; execSync(`mkdir -p ${dir} && unzip -q -o ${await d.path()} -d ${dir}`, { maxBuffer: 1e8 });
+      console.log('NOT-A-PHOTO files: ' + execSync(`find ${dir} -type f -exec file -b --mime-type {} + | grep -vc '^image/jpeg' || true`).toString().trim());
+      try { execSync('which clamscan || (sudo apt-get update -qq; sudo apt-get install -y -qq clamav >/dev/null; sudo systemctl stop clamav-freshclam || true; sudo freshclam --quiet)', { stdio: 'ignore', timeout: 600e3 });
+        console.log('CLAMAV ' + execSync(`clamscan -r --infected --max-filesize=100M ${dir} | grep -E 'Scanned files|Infected files' | tr '\n' ' '`, { maxBuffer: 1e8 }).toString()); } catch (e) { console.log('CLAMAV error ' + e.message.slice(0, 200)); } }
     await c.close();
   }
   process.exit(0);
