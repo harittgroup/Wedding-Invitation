@@ -620,7 +620,7 @@
   const inMb = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(5, Math.round(b / 1e7) * 10) + ' MB';
   // Older visits left a background worker that built the zip and broke when the browser stopped it. It is not used any more.
   navigator.serviceWorker?.getRegistrations?.().then(rs => rs.forEach(r => /\/sw\.js$/.test((r.active || r.waiting || r.installing)?.scriptURL || '') && r.unregister())).catch(() => {});
-  const ZIPJS = new URL('save.js?v=2', document.currentScript.src).href;
+  const ZIPJS = new URL('save.js?v=3', document.currentScript.src).href;
   if (!mock) setTimeout(() => import(ZIPJS).then(m => m.tidy()).catch(() => {}), 9000);
 
   const missed = n => n ? ` ${plural(n, 'photo')} could not be added. Open ${n === 1 ? 'it' : 'them'} in the album to save ${n === 1 ? 'it' : 'them'} one by one.` : '';
@@ -665,7 +665,7 @@
       resumeSet(null); zipSave(); setTimeout(() => import(ZIPJS).then(m => m.tidy(36e5)).catch(() => {}), 37e5);
       $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are in your Downloads folder.' + missed(res.missing); $('#dl-again').hidden = false; dstep('done');
     } catch (e) {
-      console.warn('zip', e); dstep('ask'); $('#dl-title').textContent = 'The download stopped'; $('#dl-sub').textContent = 'The photos added so far are kept. Choose the same size to continue.'; $('#dl-sizes').hidden = false;
+      console.warn('zip', e); dstep('ask'); $('#dl-title').textContent = e.message === 'room' ? 'Not enough space' : 'The download stopped'; $('#dl-sub').textContent = e.message === 'room' ? 'This window does not have enough space for the originals. Open the link in a normal (not private) window, or free some space. Quick download works here.' : 'The photos added so far are kept. Choose the same size to continue.'; if (e.message === 'room') resumeSet(null); $('#dl-sizes').hidden = false;
     } finally { zipBusy = false; document.removeEventListener('visibilitychange', wake); awake?.release().catch(() => {}); release?.(); }
   }
 

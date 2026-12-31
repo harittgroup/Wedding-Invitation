@@ -23,6 +23,8 @@ export async function buildZip(files, { quality, workers, each, onProgress, byte
     dir = await folder(true);
     const e = await navigator.storage.estimate(); if (e.quota && e.quota - e.usage < bytes * 1.3) dir = null;
   } catch { dir = null; }
+  // Without that storage (private window, full disk) the browser holds the zip in memory, and quietly drops one over about 1 GB.
+  if (!dir && bytes > 1e9) throw new Error('room');
   if (dir) for (let i = 0; i < files.length; i += 32) await Promise.all(files.slice(i, i + 32).map(async (f, j) => { if (got[i + j] = await kept(dir, f.key)) done++; }));
   files.forEach((f, i) => { if (!got[i] && memo.has(f.key)) { got[i] = memo.get(f.key); done++; } });
   const had = done, todo = files.map((_, i) => i).filter(i => !got[i]);
