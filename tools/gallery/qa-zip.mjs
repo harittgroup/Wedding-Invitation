@@ -27,11 +27,12 @@ if (mode === 'zip') {
   const local = arg.startsWith('local:'), tok = arg.replace('local:', ''), root = path.resolve('../..');
   const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
   if (local) http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(e ? '' : d); }); }).listen(8811);
-  for (const x of ['firefox', 'webkit']) try { execSync(`npx playwright install --with-deps ${x} 2>&1`); } catch (e) { console.log('ZIP install ' + x + ' ' + String(e.stdout).slice(-300).replace(/\n/g, ' ')); }
-  for (const [br, size] of [['chromium', 'quick'], ['chromium', 'full'], ['firefox', 'quick'], ['webkit', 'quick']]) try {
+  const [, only] = tok.split(','), tk = tok.split(',')[0]; // one case per run: <token>,<browser>-<size>
+  if (/firefox/.test(only)) for (const x of ['firefox']) try { execSync(`npx playwright install --with-deps ${x} 2>&1`); } catch (e) { console.log('ZIP install ' + x + ' ' + String(e.stdout).slice(-300).replace(/\n/g, ' ')); }
+  for (const [br, size] of [['chromium', 'quick'], ['chromium', 'full'], ['firefox', 'quick']].filter(c => !only || only === c.join('-'))) try {
     const b = await pw[br].launch(), p = await (await b.newContext({ acceptDownloads: true })).newPage(), from = {}, errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /zip/.test(m.text()) && errs.push(m.text())); p.context().on('response', r => { if (/s0-rw|l80/.test(r.url())) { const k = new URL(r.url()).host + ' ' + r.status(); from[k] = (from[k] || 0) + 1; } });
-    await p.goto(`${local ? 'http://localhost:8811' : 'https://pulkitvarsha.haritt.com'}/photos/#zip=s:${tok}`); await p.waitForSelector(`#dl-${size}:visible`, { timeout: 40000 });
+    await p.goto(`${local ? 'http://localhost:8811' : 'https://pulkitvarsha.haritt.com'}/photos/#zip=s:${tk}`); await p.waitForSelector(`#dl-${size}:visible`, { timeout: 40000 });
     const t = Date.now(); const [d] = await Promise.all([p.waitForEvent('download', { timeout: 240000 }), p.click(`#dl-${size}`)]).catch(async e => { throw new Error(e.message.split('\n')[0] + ' · page says: ' + await p.locator('#dl .sheet').innerText()); });
     const f = `/tmp/${br}-${size}.zip`; await d.saveAs(f); const secs = (Date.now() - t) / 1000;
     const test = execSync(`unzip -tq ${f}; unzip -l ${f} | tail -1`).toString().trim().replace(/\n/g, ' · ');

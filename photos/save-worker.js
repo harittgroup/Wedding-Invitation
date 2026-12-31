@@ -11,20 +11,20 @@ async function get(url) {
   const ac = new AbortController(); let t; const alive = () => { clearTimeout(t); t = setTimeout(() => ac.abort(), STALL); };
   try {
     alive(); const r = await fetch(url, { mode: 'cors', signal: ac.signal });
-    if (!r.ok) { ac.abort(); throw Object.assign(new Error('http ' + r.status), { http: true }); }
+    if (!r.ok) { ac.abort(); throw Object.assign(new Error('http ' + r.status), { gone: [400, 403, 404, 410].includes(r.status) }); }
     const parts = [], rd = r.body.getReader();
     for (;;) { alive(); const { done, value } = await rd.read(); if (done) break; parts.push(value); }
     return new Blob(parts, { type: r.headers.get('Content-Type') || 'image/jpeg' });
   } finally { clearTimeout(t); }
 }
 async function photo(urls) {
-  let http = 0, net = 0;
+  let gone = 0, busy = 0;
   for (let n = 0; ; n++) {
-    try { const b = await get(urls[n % urls.length]); if (b.size) return b; http++; }
-    catch (e) { e.http ? http++ : net++; }
-    if (http >= urls.length * 2) throw new Error('missing');
-    if (net >= 10) throw new Error('offline');
-    await wait(Math.min(10e3, 600 * 2 ** Math.min(n, 5)));
+    try { const b = await get(urls[n % urls.length]); if (b.size) return b; gone++; }
+    catch (e) { e.gone ? gone++ : busy++; } // busy: no internet, or Google asking to slow down
+    if (gone >= urls.length * 2) throw new Error('missing');
+    if (busy >= 8) throw new Error('offline');
+    await wait(Math.min(10e3, 600 * 2 ** Math.min(n, 5)) * (.7 + Math.random() * .6));
   }
 }
 async function keep(key, bytes, crc) {

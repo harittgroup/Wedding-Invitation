@@ -616,7 +616,7 @@
   const linkFor = (kind, val) => `${location.origin}${location.pathname}#zip=${kind}:${val}`;
 
   // Two sizes, both ready-made by Google: the full-size one keeps every pixel but is about 5 times lighter than the camera file.
-  const SIZES = { quick: { r: 'w2560-h2560-l80', q: .88, each: 0.45e6 }, full: { r: 's0-rw', q: .9, each: 2.2e6 } };
+  const SIZES = { quick: { r: 'w2560-h2560-l80', q: .82, each: 0.65e6 }, full: { r: 's0-rw', q: .87, each: 2.8e6 } };
   const inMb = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(5, Math.round(b / 1e7) * 10) + ' MB';
   // Older visits left a background worker that built the zip and broke when the browser stopped it. It is not used any more.
   navigator.serviceWorker?.getRegistrations?.().then(rs => rs.forEach(r => /\/sw\.js$/.test((r.active || r.waiting || r.installing)?.scriptURL || '') && r.unregister())).catch(() => {});
@@ -646,13 +646,14 @@
       say(`Added ${done} of ${total} photos` + (left > 90 ? ` · about ${Math.round(left / 60)} min left` : left > 5 ? ' · about a minute left' : '')); $('#dl-bar').style.width = Math.max(2, done / total * 100) + '%';
     };
     try {
-      const { buildZip } = await import(ZIPJS); let res;
+      const { buildZip } = await import(ZIPJS); let res, stuck = 0, last = -1;
       const cores = navigator.hardwareConcurrency || 4;
       while (!res) {
-        try { t0 = 0; res = await buildZip(files, { quality: S.q, workers: DESK ? Math.max(2, Math.min(4, cores - 1)) : 2, each: DESK ? 4 : 2, bytes: files.length * S.each, memo, onProgress }); }
+        try { t0 = 0; res = await buildZip(files, { quality: S.q, workers: DESK ? Math.max(2, Math.min(4, cores - 1)) : 2, each: DESK ? 4 : 2, bytes: files.length * S.each, memo, onProgress, lastTry: stuck >= 3 }); }
         catch (e) { // the internet dropped: finished photos are kept, so just go on when it is back
           if (e.message !== 'offline') throw e;
-          say('Waiting for the internet. It will continue by itself.');
+          stuck = e.done > last ? 0 : stuck + 1; last = e.done;
+          say('The internet is slow right now. It will continue by itself.');
           await new Promise(r => { const t = setTimeout(r, 15e3); addEventListener('online', () => { clearTimeout(t); r(); }, { once: true }); });
         }
       }
