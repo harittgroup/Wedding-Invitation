@@ -2,7 +2,7 @@
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
 const U = process.env.URL || 'https://pulkitvarsha.haritt.com/photos/';
-if (/^(probe|zip):/.test(U)) { await import('./qa-zip.mjs'); process.exit(0); }
+if (/^(probe|sizes|zip):/.test(U)) { await import('./qa-zip.mjs'); process.exit(0); }
 const b = await chromium.launch(), shots = [], errs = [];
 const go = id => async p => { await p.evaluate(i => { const e = document.getElementById(i); e?.scrollIntoView(); }, id); await p.waitForTimeout(2500); await p.evaluate(i => document.getElementById(i)?.scrollIntoView(), id); };
 const steps = [
