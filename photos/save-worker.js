@@ -40,10 +40,10 @@ async function keep(key, bytes, crc) {
   } finally { await h.close(); }
 }
 let turn = Promise.resolve(); // one photo is decoded at a time per worker, so memory stays small
-self.onmessage = async ({ data: { i, key, urls, quality, disk } }) => {
+self.onmessage = async ({ data: { i, key, urls, raw: asIs, quality, disk } }) => {
   try {
     const raw = await photo(urls);
-    const job = turn.then(() => brand(raw, quality)); turn = job.catch(() => {});
+    const job = turn.then(() => asIs ? raw : brand(raw, quality)); turn = job.catch(() => {});
     const out = await job, bytes = new Uint8Array(await out.arrayBuffer()), crc = crc32(bytes);
     if (disk) try { await keep(key, bytes, crc); return self.postMessage({ i, crc, size: bytes.length }); } catch {} // no room or not allowed: hold it in the browser instead
     self.postMessage({ i, crc, size: bytes.length, blob: new Blob([bytes]) });

@@ -15,7 +15,7 @@ export async function tidy(age = DAY) {
   try { const dir = await folder(false); for await (const [n, h] of dir.entries()) if (h.kind === 'file' && Date.now() - (await h.getFile()).lastModified > age) await dir.removeEntry(n).catch(() => {}); } catch {}
 }
 
-// files: [{ key, name, time, urls }]; memo: a Map that carries photos held in memory over to the next try. Resolves to { blob, missing }.
+// files: [{ key, name, time, urls, raw }] (raw = keep the file exactly as it is); memo: a Map that carries photos held in memory over to the next try. Resolves to { blob, missing }.
 // Throws 'offline' while photos are still out of reach (e.done = how many are in); lastTry leaves those out instead.
 export async function buildZip(files, { quality, workers, each, onProgress, bytes, memo, lastTry }) {
   const got = new Array(files.length); let dir = null, done = 0, missing = 0, lost = 0, row = 0; // row: photos out of reach one after another
@@ -31,11 +31,11 @@ export async function buildZip(files, { quality, workers, each, onProgress, byte
     if (!todo.length) return ok();
     let busy = 0; const pool = [], end = f => { pool.forEach(w => w.terminate()); f(); };
     const next = w => {
-      if (todo.length && (row < 4 || lastTry)) { const i = todo.shift(), f = files[i]; busy++; w.postMessage({ i, key: f.key, urls: f.urls, quality, disk: !!dir }); }
+      if (todo.length && (row < 4 || lastTry)) { const i = todo.shift(), f = files[i]; busy++; w.postMessage({ i, key: f.key, urls: f.urls, raw: f.raw, quality, disk: !!dir }); }
       else if (!busy) end(ok);
     };
     for (let k = 0; k < Math.min(workers, todo.length); k++) {
-      const w = new Worker(new URL('./save-worker.js', import.meta.url), { type: 'module' }); pool.push(w);
+      const w = new Worker(new URL('./save-worker.js?v=2', import.meta.url), { type: 'module' }); pool.push(w);
       w.onerror = e => end(() => no(new Error(e.message || 'worker')));
       w.onmessage = async ({ data: d }) => {
         if (d.blob) memo.set(files[d.i].key, got[d.i] = d); else if (!d.error) got[d.i] = await kept(dir, files[d.i].key);

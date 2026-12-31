@@ -602,25 +602,25 @@
   function openDl(set, label, link, fromMail) {
     if (!fromMail && set.filter(i => i.k === 'p').length <= 1) return saveFew(set.filter(i => i.k === 'p'));
     dlSet = set.filter(i => i.k === 'p'); dlLabel = label; dlLink = link;
-    const n = dlSet.length, quick = n * SIZES.quick.each, full = n * SIZES.full.each;
+    const n = dlSet.length, quick = n * SIZES.quick.each, orig = n * SIZES.original.each;
     $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
     $('#dl-sub').textContent = fromMail ? `${plural(n, 'photo')}. Choose a size to start.` : `${label[0].toUpperCase() + label.slice(1)} · about ${inMb(quick)}. Videos download one by one from the viewer.`;
-    $('#dl-quick small').textContent = `About ${inMb(quick)}. Sharp on phones, TV and WhatsApp`; $('#dl-full small').textContent = `About ${inMb(full)}. For large prints, takes longer`;
+    $('#dl-quick small').textContent = `About ${inMb(quick)}. Sharp on phones, TV and WhatsApp`; $('#dl-original small').textContent = `About ${inMb(orig)}. Straight from the camera, not compressed`;
     $('#dl-mail').hidden = !!fromMail; $('#dl-sizes').hidden = !fromMail; $('#dl-mail .or').hidden = true; $('#dl-again').hidden = true; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'We will email you a link. Tap it and choose a size to download.';
     dstep('ask'); if (D.hidden) { dlRet = document.activeElement; lock(); } D.hidden = false; setTimeout(() => D.querySelector('.sheet-x')?.focus({ preventScroll: true }), 60);
-    // Opened from the email: carry on with a download that was cut short; a small set just starts in full size.
-    const go = fromMail && (resumeGet() || (full < 60e6 && 'full')); if (go) setTimeout(() => zipNow(go), 400);
+    // Opened from the email: carry on with a download that was cut short; a small set just starts with the originals.
+    const go = fromMail && (resumeGet() || (orig < 60e6 && 'original')); if (go) setTimeout(() => zipNow(go), 400);
   }
   let dlRet = null;
   const closeDl = () => { if (D.hidden) return; D.hidden = true; unlock(); dlRet?.focus?.({ preventScroll: true }); dlRet = null; };
   const linkFor = (kind, val) => `${location.origin}${location.pathname}#zip=${kind}:${val}`;
 
-  // Two sizes, both ready-made by Google: the full-size one keeps every pixel but is about 5 times lighter than the camera file.
-  const SIZES = { quick: { r: 'w2560-h2560-l80', q: .82, each: 0.65e6 }, full: { r: 's0-rw', q: .87, each: 2.8e6 } };
+  // Quick: a lighter copy made by Google, with the gold mark. Original: the camera file itself, byte for byte (so no mark).
+  const SIZES = { quick: { r: 'w2560-h2560-l80', q: .82, each: 0.72e6 }, original: { r: 's0-rw', q: .95, each: 9.2e6 } };
   const inMb = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(5, Math.round(b / 1e7) * 10) + ' MB';
   // Older visits left a background worker that built the zip and broke when the browser stopped it. It is not used any more.
   navigator.serviceWorker?.getRegistrations?.().then(rs => rs.forEach(r => /\/sw\.js$/.test((r.active || r.waiting || r.installing)?.scriptURL || '') && r.unregister())).catch(() => {});
-  const ZIPJS = new URL('save.js?v=1', document.currentScript.src).href;
+  const ZIPJS = new URL('save.js?v=2', document.currentScript.src).href;
   if (!mock) setTimeout(() => import(ZIPJS).then(m => m.tidy()).catch(() => {}), 9000);
 
   const missed = n => n ? ` ${plural(n, 'photo')} could not be added. Open ${n === 1 ? 'it' : 'them'} in the album to save ${n === 1 ? 'it' : 'them'} one by one.` : '';
@@ -635,7 +635,11 @@
     if (zipBusy) { dstep('busy'); return; }
     zipBusy = true; resumeSet(size);
     const S = SIZES[size], set = dlSet, label = dlLabel, say = t => { $('#dl-progress').textContent = t; };
-    const files = set.map(it => ({ key: `${it.id}.${size}`, name: fileName(it).replace(/\.\w+$/, '.jpg'), time: it.t, urls: [`${EDGE}/img/${it.id}/${S.r}${Q}`, `https://lh3.googleusercontent.com/d/${it.id}=${S.r}`] }));
+    const files = set.map(it => {
+      const raw = size === 'original' && !isHeic(it); // iPhone HEIC files do not open on Windows: those become a full-size JPG
+      return { key: `${it.id}.${size}`, raw, time: it.t, name: raw ? fileName(it) : fileName(it).replace(/\.\w+$/, '.jpg'),
+        urls: raw ? [dlUrl(it)] : [`${EDGE}/img/${it.id}/${S.r}${Q}`, `https://lh3.googleusercontent.com/d/${it.id}=${S.r}`] };
+    });
     dstep('busy'); say('Starting…'); $('#dl-bar').style.width = '2%';
     let t0 = 0, awake = null, release; const memo = new Map();
     const wake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then(w => zipBusy ? awake = w : w.release()).catch(() => {}); };
@@ -1028,7 +1032,7 @@
     { const cs = $('#cam-shot'); if (cs) cs.onclick = camShot; }
     sheet.querySelectorAll('[data-pick]').forEach(inp => inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) search(f); });
     D.querySelectorAll('[data-dl-close]').forEach(b => b.onclick = closeDl);
-    $('#dl-quick').onclick = () => zipNow('quick'); $('#dl-full').onclick = () => zipNow('full'); $('#dl-again').onclick = zipSave;
+    $('#dl-quick').onclick = () => zipNow('quick'); $('#dl-original').onclick = () => zipNow('original'); $('#dl-again').onclick = zipSave;
     $('#dl-mail').onsubmit = sendMail;
 
     $('#v-prev').onclick = () => { stop(); go(-1); }; $('#v-next').onclick = () => { stop(); go(1); };
