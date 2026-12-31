@@ -27,7 +27,7 @@ if (mode === 'zip') {
   const local = arg.startsWith('local:'), tok = arg.replace('local:', ''), root = path.resolve('../..');
   const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
   if (local) http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(e ? '' : d); }); }).listen(8811);
-  execSync('npx playwright install --with-deps firefox webkit', { stdio: 'ignore' });
+  for (const x of ['firefox', 'webkit']) try { execSync(`npx playwright install --with-deps ${x} 2>&1`); } catch (e) { console.log('ZIP install ' + x + ' ' + String(e.stdout).slice(-300).replace(/\n/g, ' ')); }
   for (const [br, size] of [['chromium', 'quick'], ['chromium', 'full'], ['firefox', 'quick'], ['webkit', 'quick']]) try {
     const b = await pw[br].launch(), p = await (await b.newContext({ acceptDownloads: true })).newPage(), from = {}, errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /zip/.test(m.text()) && errs.push(m.text())); p.context().on('response', r => { if (/s0-rw|l80/.test(r.url())) { const k = new URL(r.url()).host + ' ' + r.status(); from[k] = (from[k] || 0) + 1; } });
