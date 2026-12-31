@@ -602,59 +602,66 @@
   function openDl(set, label, link, fromMail) {
     if (!fromMail && set.filter(i => i.k === 'p').length <= 1) return saveFew(set.filter(i => i.k === 'p'));
     dlSet = set.filter(i => i.k === 'p'); dlLabel = label; dlLink = link;
-    const n = dlSet.length, mb = Math.round(dlSet.reduce((s, i) => s + (i.b || 4.5e6), 0) / 1e6);
+    const n = dlSet.length, quick = n * SIZES.quick.each, full = n * SIZES.full.each;
     $('#dl-title').textContent = fromMail ? 'Your photos are ready' : `Download ${plural(n, 'photo')}`;
-    $('#dl-sub').textContent = `${label[0].toUpperCase() + label.slice(1)} · about ${mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb + ' MB'}. Videos download one by one from the viewer.`;
-    $('#dl-mail').hidden = !!fromMail; $('#dl-now').closest('.sheet-actions').hidden = !fromMail; $('#dl-mail .or').hidden = true; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'We will email you a link. Tap it and the zip downloads by itself.';
+    $('#dl-sub').textContent = fromMail ? `${plural(n, 'photo')}. Choose a size to start.` : `${label[0].toUpperCase() + label.slice(1)} · about ${inMb(quick)}. Videos download one by one from the viewer.`;
+    $('#dl-quick small').textContent = `About ${inMb(quick)}. Sharp on phones, TV and WhatsApp`; $('#dl-full small').textContent = `About ${inMb(full)}. For large prints, takes longer`;
+    $('#dl-mail').hidden = !!fromMail; $('#dl-sizes').hidden = !fromMail; $('#dl-mail .or').hidden = true; $('#dl-again').hidden = true; $('#dl-note').className = 'form-note'; $('#dl-note').textContent = 'We will email you a link. Tap it and choose a size to download.';
     dstep('ask'); if (D.hidden) { dlRet = document.activeElement; lock(); } D.hidden = false; setTimeout(() => D.querySelector('.sheet-x')?.focus({ preventScroll: true }), 60);
-    if (fromMail) setTimeout(zipNow, 400); // opened from the email: start the zip straight away
+    // Opened from the email: carry on with a download that was cut short; a small set just starts in full size.
+    const go = fromMail && (resumeGet() || (full < 60e6 && 'full')); if (go) setTimeout(() => zipNow(go), 400);
   }
   let dlRet = null;
   const closeDl = () => { if (D.hidden) return; D.hidden = true; unlock(); dlRet?.focus?.({ preventScroll: true }); dlRet = null; };
   const linkFor = (kind, val) => `${location.origin}${location.pathname}#zip=${kind}:${val}`;
 
-  let swReady = null, zipToken = '', zipStarted = null, zipPing = 0;
-  if ('serviceWorker' in navigator && !mock) swReady = navigator.serviceWorker.register('sw.js', { type: 'module' }).then(() => navigator.serviceWorker.ready).catch(() => null);
-  navigator.serviceWorker?.addEventListener('message', e => {
-    const d = e.data || {}; if (d.type !== 'zip-progress' || d.token !== zipToken) return;
-    zipStarted?.(true);
-    if (d.finished) clearInterval(zipPing);
-    if (d.total) { $('#dl-progress').textContent = `Added ${d.done} of ${d.total} photos`; $('#dl-bar').style.width = (d.done / d.total * 100) + '%'; }
-    if (d.finished) { $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are saved in your Downloads folder.' + missed(d.failed || 0); dstep('done'); }
-  });
+  // Two sizes, both ready-made by Google: the full-size one keeps every pixel but is about 5 times lighter than the camera file.
+  const SIZES = { quick: { r: 'w2560-h2560-l80', q: .88, each: 0.45e6 }, full: { r: 's0-rw', q: .9, each: 2.2e6 } };
+  const inMb = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(5, Math.round(b / 1e7) * 10) + ' MB';
+  // Older visits left a background worker that built the zip and broke when the browser stopped it. It is not used any more.
+  navigator.serviceWorker?.getRegistrations?.().then(rs => rs.forEach(r => /\/sw\.js$/.test((r.active || r.waiting || r.installing)?.scriptURL || '') && r.unregister())).catch(() => {});
+  const ZIPJS = new URL('save.js?v=1', document.currentScript.src).href;
+  if (!mock) setTimeout(() => import(ZIPJS).then(m => m.tidy()).catch(() => {}), 9000);
 
   const missed = n => n ? ` ${plural(n, 'photo')} could not be added. Open ${n === 1 ? 'it' : 'them'} in the album to save ${n === 1 ? 'it' : 'them'} one by one.` : '';
-  async function zipNow() {
+  const resumeKey = 'pv-zip'; // which download was running, so opening the same link again carries on
+  const resumeGet = () => { try { const r = JSON.parse(localStorage.getItem(resumeKey)); return r && r.link === dlLink && SIZES[r.size] ? r.size : null; } catch { return null; } };
+  const resumeSet = size => { try { size ? localStorage.setItem(resumeKey, JSON.stringify({ link: dlLink, size })) : localStorage.removeItem(resumeKey); } catch {} };
+  let zipBusy = false, zipUrl = '', zipName = '';
+  const zipSave = () => { const a = document.createElement('a'); a.href = zipUrl; a.download = zipName; document.body.append(a); a.click(); a.remove(); };
+
+  async function zipNow(size) {
     if (mock) { toast('Downloads start working once the real photos are in'); return; }
-    const name = `${(G.couple || 'Album').replace(/\W+/g, '-')}-${dlLabel.replace(/\W+/g, '-')}.zip`.replace(/-+/g, '-');
-    const files = dlSet.map(it => ({ url: dlUrl(it), name: fileName(it) }));
-    dstep('busy'); $('#dl-progress').textContent = 'Starting…'; $('#dl-bar').style.width = '2%';
-    const atOnce = DESK ? 8 : 4; // photos in flight together (fewer on phones: each one is held in memory)
-    const sw = swReady && await swReady;
-    // Only an active worker is needed: the zip link is a navigation, which it catches even before it "controls" this
-    // page (first visit, or after a hard refresh). Requiring control sent those visitors to the 60-photo parts below.
-    if (sw?.active) {
-      const token = Math.random().toString(36).slice(2);
-      await new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = res; sw.active.postMessage({ type: 'zip', token, name, files, atOnce }, [ch.port2]); });
-      // No "download" attribute on this link: with it, browsers send the request straight to the server, past the
-      // service worker that builds the zip ("File wasn't available on site"). The reply is an attachment, so the page stays.
-      zipToken = token; const started = new Promise(res => { zipStarted = res; setTimeout(() => res(false), 20000); });
-      const a = document.createElement('a'); a.href = `zip/${token}/${name}`; document.body.append(a); a.click(); a.remove();
-      clearInterval(zipPing); zipPing = setInterval(() => sw.active?.postMessage({ type: 'ping' }), 10e3); // keep the worker awake on big albums
-      if (await started) return;
-      clearInterval(zipPing); zipToken = ''; // no answer: build it in the page instead
-    }
-    // Fallback (no service worker): build the same single zip in the page.
-    const { downloadZip } = await import('./vendor/client-zip.js');
-    const { photoFiles } = await import('./zipfiles.js');
-    let failed = 0;
-    const blob = await downloadZip(photoFiles(files, atOnce, d => {
-      if (d.total) { $('#dl-progress').textContent = `Added ${d.done} of ${d.total} photos`; $('#dl-bar').style.width = (d.done / d.total * 100) + '%'; }
-      if (d.finished) failed = d.failed;
-    })).blob();
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
-    $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are saved in your Downloads folder.' + missed(failed); dstep('done');
+    if (zipBusy) { dstep('busy'); return; }
+    zipBusy = true; resumeSet(size);
+    const S = SIZES[size], set = dlSet, label = dlLabel, say = t => { $('#dl-progress').textContent = t; };
+    const files = set.map(it => ({ key: `${it.id}.${size}`, name: fileName(it).replace(/\.\w+$/, '.jpg'), time: it.t, urls: [`${EDGE}/img/${it.id}/${S.r}${Q}`, `https://lh3.googleusercontent.com/d/${it.id}=${S.r}`] }));
+    dstep('busy'); say('Starting…'); $('#dl-bar').style.width = '2%';
+    let t0 = 0, awake = null, release; const memo = new Map();
+    const wake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then(w => zipBusy ? awake = w : w.release()).catch(() => {}); };
+    wake(); document.addEventListener('visibilitychange', wake); // phones: keep the screen on
+    navigator.locks?.request('album-zip', { mode: 'shared' }, () => new Promise(r => release = r)).catch(() => {}); // and keep a hidden tab running
+    const onProgress = ({ done, total, had }) => {
+      t0 ||= Date.now(); const now = done - had, left = now >= 12 ? (Date.now() - t0) / now * (total - done) / 1000 : 0;
+      say(`Added ${done} of ${total} photos` + (left > 90 ? ` · about ${Math.round(left / 60)} min left` : left > 5 ? ' · about a minute left' : '')); $('#dl-bar').style.width = Math.max(2, done / total * 100) + '%';
+    };
+    try {
+      const { buildZip } = await import(ZIPJS); let res;
+      const cores = navigator.hardwareConcurrency || 4;
+      while (!res) {
+        try { t0 = 0; res = await buildZip(files, { quality: S.q, workers: DESK ? Math.max(2, Math.min(4, cores - 1)) : 2, each: DESK ? 4 : 2, bytes: files.length * S.each, memo, onProgress }); }
+        catch (e) { // the internet dropped: finished photos are kept, so just go on when it is back
+          if (e.message !== 'offline') throw e;
+          say('Waiting for the internet. It will continue by itself.');
+          await new Promise(r => { const t = setTimeout(r, 15e3); addEventListener('online', () => { clearTimeout(t); r(); }, { once: true }); });
+        }
+      }
+      URL.revokeObjectURL(zipUrl); zipUrl = URL.createObjectURL(res.blob); zipName = `${G.couple || 'Album'}-${label}`.replace(/\W+/g, '-') + '.zip';
+      resumeSet(null); zipSave(); setTimeout(() => import(ZIPJS).then(m => m.tidy(36e5)).catch(() => {}), 37e5);
+      $('#done-title').textContent = 'Download complete'; $('#done-text').textContent = 'Your photos are in your Downloads folder.' + missed(res.missing); $('#dl-again').hidden = false; dstep('done');
+    } catch (e) {
+      console.warn('zip', e); dstep('ask'); $('#dl-title').textContent = 'The download stopped'; $('#dl-sub').textContent = 'The photos added so far are kept. Choose the same size to continue.'; $('#dl-sizes').hidden = false;
+    } finally { zipBusy = false; document.removeEventListener('visibilitychange', wake); awake?.release().catch(() => {}); release?.(); }
   }
 
   async function sendMail(e) {
@@ -668,7 +675,7 @@
       const d = await r.json().catch(() => ({}));
       if (!d.ok) throw new Error(d.error || 'Could not send. Please try again.');
       $('#done-title').textContent = 'Check your email'; $('#done-text').textContent = `We sent the download link to ${to}. It can take a minute to arrive.`; dstep('done');
-    } catch (err) { note.className = 'form-note err'; note.textContent = err.message; const sa = $('#dl-now').closest('.sheet-actions'); if (sa.hidden) { sa.hidden = false; note.textContent += ' You can also download them here now.'; } }
+    } catch (err) { note.className = 'form-note err'; note.textContent = err.message; const sa = $('#dl-sizes'); if (sa.hidden) { sa.hidden = false; note.textContent += ' You can also download them here now.'; } }
     btn.disabled = false; btn.querySelector('span').textContent = 'Send';
   }
 
@@ -1020,7 +1027,7 @@
     { const cs = $('#cam-shot'); if (cs) cs.onclick = camShot; }
     sheet.querySelectorAll('[data-pick]').forEach(inp => inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) search(f); });
     D.querySelectorAll('[data-dl-close]').forEach(b => b.onclick = closeDl);
-    $('#dl-now').onclick = zipNow;
+    $('#dl-quick').onclick = () => zipNow('quick'); $('#dl-full').onclick = () => zipNow('full'); $('#dl-again').onclick = zipSave;
     $('#dl-mail').onsubmit = sendMail;
 
     $('#v-prev').onclick = () => { stop(); go(-1); }; $('#v-next').onclick = () => { stop(); go(1); };

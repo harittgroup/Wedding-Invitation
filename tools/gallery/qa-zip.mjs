@@ -21,3 +21,21 @@ if (mode === 'sizes') {
     console.log(`PROBE ${s}: avg ${(bytes / (ids.length - bad) / 1e6).toFixed(2)} MB, all 341 ≈ ${(bytes / (ids.length - bad) * all.length / 1e6).toFixed(0)} MB, bad ${bad}, ${ty}, ${dims.join(' ')}, resaved q88 avg ${(re / 6e6).toFixed(2)} MB`);
   }));
 }
+//   url=zip:<token>  → downloads the link in both sizes and three browsers, on the live album; zip:local:<token> uses this checkout
+if (mode === 'zip') {
+  const pw = await import('playwright'), { execSync } = await import('node:child_process'), fs = await import('node:fs'), http = await import('node:http'), path = await import('node:path');
+  const local = arg.startsWith('local:'), tok = arg.replace('local:', ''), root = path.resolve('../..');
+  const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
+  if (local) http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(e ? '' : d); }); }).listen(8811);
+  execSync('npx playwright install --with-deps firefox webkit', { stdio: 'ignore' });
+  for (const [br, size] of [['chromium', 'quick'], ['chromium', 'full'], ['firefox', 'quick'], ['webkit', 'quick']]) try {
+    const b = await pw[br].launch(), p = await (await b.newContext({ acceptDownloads: true })).newPage(), from = {}, errs = [];
+    p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /zip/.test(m.text()) && errs.push(m.text())); p.context().on('response', r => { if (/s0-rw|l80/.test(r.url())) { const k = new URL(r.url()).host + ' ' + r.status(); from[k] = (from[k] || 0) + 1; } });
+    await p.goto(`${local ? 'http://localhost:8811' : 'https://pulkitvarsha.haritt.com'}/photos/#zip=s:${tok}`); await p.waitForSelector(`#dl-${size}:visible`, { timeout: 40000 });
+    const t = Date.now(); const [d] = await Promise.all([p.waitForEvent('download', { timeout: 240000 }), p.click(`#dl-${size}`)]).catch(async e => { throw new Error(e.message.split('\n')[0] + ' · page says: ' + await p.locator('#dl .sheet').innerText()); });
+    const f = `/tmp/${br}-${size}.zip`; await d.saveAs(f); const secs = (Date.now() - t) / 1000;
+    const test = execSync(`unzip -tq ${f}; unzip -l ${f} | tail -1`).toString().trim().replace(/\n/g, ' · ');
+    console.log(`ZIP ${br} ${size}: ${secs.toFixed(0)}s, ${(fs.statSync(f).size / 1e6).toFixed(0)} MB, ${test}, ${await p.locator('#done-text').textContent()} ${JSON.stringify(from)} ${errs.join(' | ')}`);
+    execSync(`rm ${f}`); await b.close();
+  } catch (e) { console.log(`ZIP ${br} ${size} FAILED ${e.message}`); }
+}

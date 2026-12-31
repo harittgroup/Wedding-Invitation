@@ -878,3 +878,7 @@ body.has-fav{padding-bottom:84px}
 /* Selected face ring: room in swipe rows so it is never cut, and no stuck lift after a tap on touch screens */
 .people{padding-top:10px}
 @media (hover:none){.person:hover .ring,.fy2 .person:hover .ring{transform:none}.fy2 .person:hover:not(.on) .ring{box-shadow:0 10px 22px -14px #4a0f1c99}}
+.dl-sizes .btn{height:auto;min-height:64px;padding:11px 24px;justify-content:flex-start;text-align:left;line-height:1.25}
+.dl-sizes .btn svg{flex:none}
+.dl-sizes small{display:block;margin-top:3px;font-weight:500;font-size:12.5px;line-height:1.35;opacity:.85}
+.dl-sizes[hidden]{display:none}

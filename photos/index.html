@@ -20,10 +20,10 @@
 <meta name="theme-color" content="#1a0a0d">
 <link rel="preconnect" href="https://media.haritt.com">
 <link rel="preload" href="../fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="photos.css?v=78">
+<link rel="stylesheet" href="photos.css?v=79">
 <script defer src="data.js?v=52"></script>
 <script defer src="music.js?v=51"></script>
-<script defer src="photos.js?v=107"></script>
+<script defer src="photos.js?v=109"></script>
 <script type="speculationrules">{"prerender":[{"source":"list","urls":["../story/"],"eagerness":"moderate"}]}</script>
 <style>@view-transition{navigation:auto}</style>
 </head>
@@ -194,13 +194,14 @@
       <div class="scan-ring"><svg><use href="#i-down"/></svg></div>
       <h2 id="dl-title">Download photos</h2>
       <p id="dl-sub"></p>
-      <div class="sheet-actions">
-        <button class="btn wine" type="button" id="dl-now"><svg><use href="#i-down"/></svg>Download to this device</button>
+      <div class="sheet-actions dl-sizes" id="dl-sizes">
+        <button class="btn wine" type="button" id="dl-quick"><svg><use href="#i-down"/></svg><span>Quick download<small></small></span></button>
+        <button class="btn line" type="button" id="dl-full"><svg><use href="#i-down"/></svg><span>Full size<small></small></span></button>
       </div>
       <form class="mail-form" id="dl-mail" novalidate>
         <p class="or"><span>or get the link by email</span></p>
         <div class="mail-row"><input type="email" id="dl-email" placeholder="Your email address" autocomplete="email" inputmode="email" required><button class="btn line" type="submit" id="dl-send"><svg><use href="#i-mail"/></svg><span>Send</span></button></div>
-        <p class="form-note" id="dl-note">We will email you a link. Tap it and the zip downloads by itself.</p>
+        <p class="form-note" id="dl-note">We will email you a link. Tap it and choose a size to download.</p>
         <label class="mail-ok"><input type="checkbox" id="dl-ok"><span>Also send me ideas for my own family events from Haritt (rarely, unsubscribe any time)</span></label>
       </form>
     </div>
@@ -209,13 +210,13 @@
       <h2>Preparing your photos</h2>
       <p class="scan-note" id="dl-progress">Starting…</p>
       <div class="bar"><i id="dl-bar"></i></div>
-      <p class="form-note">Keep this page open until the download finishes.</p>
+      <p class="form-note">Keep this page open. If it closes, open the same link again and it continues from here.</p>
     </div>
     <div class="step" data-dstep="done" hidden>
       <div class="scan-ring ok"><svg><use href="#i-check"/></svg></div>
       <h2 id="done-title">Download started</h2>
       <p id="done-text">Your photos are saving to your Downloads.</p>
-      <div class="sheet-actions"><button class="btn line" type="button" data-dl-close>Back to photos</button></div>
+      <div class="sheet-actions"><button class="btn wine" type="button" id="dl-again" hidden><svg><use href="#i-down"/></svg>Save again</button><button class="btn line" type="button" data-dl-close>Back to photos</button></div>
     </div>
   </section>
 </div>

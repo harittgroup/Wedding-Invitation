@@ -1,5 +1,5 @@
 // Haritt Albums: writes the files of one client album in a/<slug>/ (the album code itself is shared from photos/).
-//   node make.mjs init   <slug>   -> data.js (settings, no sections yet), page, review page, service worker
+//   node make.mjs init   <slug>   -> data.js (settings, no sections yet), page, review page
 //   node make.mjs finish <slug>   -> sections from when photos were taken, cover, page again
 // Album settings come from ALBUM (JSON: slug, title, names, type, date).
 import fs from 'node:fs/promises';
@@ -54,7 +54,6 @@ async function page(G, cover) {
   if (!so.includes('window.ALBUM_SLUG =')) throw new Error('sort template changed');
   await fs.mkdir(path.join(DIR, 'sort'), { recursive: true });
   await fs.writeFile(path.join(DIR, 'sort', 'index.html'), so);
-  await fs.writeFile(path.join(DIR, 'sw.js'), "import '../photos/sw.js';\n");
 }
 
 if (step === 'init') {
